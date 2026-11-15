@@ -1,6 +1,6 @@
-# XOCR (`/xocr`) - High-Speed Hybrid Document AI, LaTeX `booktabs` & HTML Table Surgery, and Local `Typhoon-OCR v1.5` × `Unlimited-OCR-2` Engine
+# XOCR (`/xocr`) - High-Speed Hybrid Document AI, Spatial CAD Drawing Router, Table Surgery & Local VLM Engine
 
-[![Version](https://img.shields.io/badge/Release-v2.1.0-121417?style=flat-square)](https://github.com/iscvlab/xocr)
+[![Version](https://img.shields.io/badge/Release-v2.2.0-121417?style=flat-square)](https://github.com/iscvlab/xocr)
 [![License: MIT](https://img.shields.io/badge/License-MIT-059669?style=flat-square)](./LICENSE)
 [![Speed](https://img.shields.io/badge/Vector%20Speed-~97%20ms%2Fpage-D97706?style=flat-square)](#2-empirical-3-axis-benchmarks)
 [![Thai VLM](https://img.shields.io/badge/Thai%20VLM-scb10x%2Ftyphoon--ocr1.5--2b%20%26%203b--qat-059669?style=flat-square)](https://huggingface.co/typhoon-ai/typhoon-ocr1.5-2b)
@@ -9,18 +9,17 @@
 [![Long-Doc VLM](https://img.shields.io/badge/Long--Doc%20VLM-baidu%2FUnlimited--OCR--2-2563EB?style=flat-square)](https://github.com/baidu/Unlimited-OCR)
 [![Lab](https://img.shields.io/badge/Lab-ISCV%20%7C%20Isocurve%20Research%20Lab%20(%40iscvlab)-121417?style=flat-square)](https://github.com/iscvlab)
 
-**XOCR** (`iscvlab/xocr`, slash command `/xocr`, legacy aliases `/ocrx`, `/ocr`, `/unlimited-ocr`) is a high-throughput, zero-corruption **PDF & Image Document AI Engine** engineered by **[ISCV | Isocurve Research Lab (`@iscvlab`)](https://github.com/iscvlab)**. It runs both as a **standalone Python CLI (`ocr_runner.py`)** for data science and financial/statutory ETL pipelines and as a **portable AI Agent Skill (`skills/xocr/SKILL.md`)** across **any AI coding agent — cloud, IDE, CLI, or local LLM** (`Claude`, `Grok`, `Gemini`, `Cursor`, `Codex`, `Ollama`, `OpenHands`, `Cline`, etc.; upstream improvements contributed to **[`scb-10x/typhoon-ocr` Pull Request #15](https://github.com/scb-10x/typhoon-ocr/pull/15)** and ported to Rust in **[`xerj-org/xerj` Pull Request #2925](https://github.com/xerj-org/xerj/pull/2925)**).
+**XOCR** (`iscvlab/xocr`, slash command `/xocr`, legacy aliases `/ocrx`, `/ocr`, `/unlimited-ocr`) is a high-throughput, zero-corruption **PDF, Table & Spatial Drawing Document AI Engine** engineered by **[ISCV | Isocurve Research Lab (`@iscvlab`)](https://github.com/iscvlab)**. It runs both as a **standalone Python CLI (`ocr_runner.py`)** and as a **portable AI Agent Skill (`skills/xocr/SKILL.md`)** across **any AI coding agent** (upstream improvements contributed to **[`scb-10x/typhoon-ocr` PR #15](https://github.com/scb-10x/typhoon-ocr/pull/15)** and ported to Rust in **[`xerj-org/xerj` PR #2925](https://github.com/xerj-org/xerj/pull/2925)**).
 
 ---
 
-## ⚡ TL;DR - Performance & Accuracy at a Glance (`v2.1.0`)
+## ⚡ TL;DR - Performance, Calibration & Drawing Intelligence (`v2.2.0`)
 
-* **Hybrid Page Router (`--mode auto`)**: Extracts born-digital vector pages in **`19-97 ms/page`** (**`15.0×` to `3,326.1×` faster** than blind VLM-every-page OCR) with **`100%` LaTeX `booktabs` & grid CSV table recall** (`0` false positives), routing **only** scanned or garbled pages to local GPU VLMs.
-* **100% Offline Local VLM + Table Surgery**: Pairs `xocr`'s core router with pluggable language VLMs - **SCB 10X `Typhoon-OCR v1.5`** (`Thai`) and **Baidu `Unlimited-OCR-2`** (`English/Global`) - cutting vision token bloat by **`-35.9%` to `-80.4%`** while converting scanned `rowspan`/`colspan` HTML `<table>` outputs directly into RFC-4180 `.csv` files.
-* **Which Local `Typhoon-OCR v1.5` Mode Should You Choose?**
-  * **`--vlm-backend typhoon-2b` (`Default`)**: **Fastest (`24.06 tok/s`, `-35.9%` vision tokens)** & highest HTML `<table>` → `.csv` export count (`8` tables on `ThaiOCRBench`).
-  * **`--vlm-backend typhoon-3b-qat` (`bfloat16`)**: **Highest Table (`50.75%` EditSim, `+9.11%` over Vanilla) & Handwriting (`34.41%`) accuracy** + Royal Garuda Seal/Map recognition.
-  * **`--vlm-backend typhoon-3b-4bit` (`4-bit NF4`)**: **Lowest Overall Character Error (`CER = 53.02%`)** at **lowest Peak VRAM (`4.32 GB`)** for 4-8 GB laptops.
+* **5 Hardware Profiles & CPU-Safe Guarantee (`--profile nano|edge|workstation|max|auto`)**: Strictly avoids importing `torch` under `nano` and `edge` (`"torch" not in sys.modules`), running zero-dependency PyMuPDF + Pillow extraction on laptops/CI while unlocking CUDA VLMs lazily on `workstation`/`max`.
+* **Stage 0 Zero-Hang Multi-Layer Probing (`< 50 ms`)**: Queries `page.get_images(full=False)` and single-pass `TextPage` (`TEXTFLAGS_TEXT`), bypassing `get_image_info()` / `get_image_rects()` on dense multi-layer sheets (`> 10` images, `> 4` images with `>= 4M` px, or `>= 40M` total image px) to eliminate ~190 s freezes.
+* **4-Regime 8D Simplex + Platt + Split-Conformal Router (`resources/xocr_genomes.json`)**: Classifies pages into `DIGITAL_TEXT_TABLE`, `VECTOR_CAD_DRAWING`, `RASTER_DRAWING_OR_MAP`, and `HYBRID_COMPOSITE_DRAWING` (`test accuracy = 96.67%`, `macro_f1 = 0.9365`, `conformal_coverage = 93.33%`, `conformal_q_hat = 0.4877`, zero-leakage verified via [`benchmarks/run_xocr_evolution.py`](./benchmarks/run_xocr_evolution.py)).
+* **Borderless Coordinate-Aligned Tables & Canonical `A1..D4` Spatial CAD Index**: Recovers borderless master-plan sidebars and numeric schedules alongside 3-rule `booktabs` tables, emits `--drawing-index` (`spatial_index.json`), and renders multi-scale views (`overview`, `crop`, `around_text`, `tile`, `quadrants`) via single-composite caching with a `<= 4.5 MiB` PNG size cap.
+* **Hybrid Page Router (`--mode auto`) & 100% Offline VLMs**: Extracts born-digital vector pages in **`19-97 ms/page`** with **`100%` LaTeX `booktabs` recall**, pairing seamlessly with **SCB 10X `Typhoon-OCR v1.5`** and **Baidu `Unlimited-OCR-2`** + HTML `<table>` → CSV surgery on scanned pages.
 
 ### Horizontal Bar Comparison (`RTX 5060 Ti 16 GB VRAM` • `1-by-1 Sequential GPU`)
 
@@ -275,21 +274,30 @@ pip install easyocr pytesseract pillow
 
 ### B. Run as a Standalone Python CLI (`ocr_runner.py`)
 ```bash
-# 1. Hybrid Auto Mode (Vector + Booktabs CSVs on clean pages, Typhoon-OCR v1.5 on scanned pages):
-python ocr_runner.py "path/to/document.pdf" --output "./ocr_output" --mode auto
+# 1. Verify installation & CPU-safe zero-torch invariants:
+python ocr_runner.py --version
+python ocr_runner.py --self-test --profile nano
 
-# 2. Explicit Local SCB 10X Typhoon-OCR v1.5 Backends (2B bf16, 3B-QAT bf16, or 3B-QAT 4-bit NF4):
+# 2. Hybrid Auto Mode (Vector + Booktabs + Aligned Tables, Typhoon-OCR v1.5 on scans):
+python ocr_runner.py "path/to/document.pdf" --output "./ocr_output" --mode auto --profile auto
+
+# 3. Spatial CAD Drawing Index (A1..D4) + Multi-Scale Overview / Quadrant Views (CPU nano):
+python ocr_runner.py "path/to/master_plan.pdf" --output "./ocr_output" \
+  --profile nano --drawing-index --render-mode overview
+python ocr_runner.py "path/to/master_plan.pdf" --output "./ocr_output" \
+  --profile nano --render-mode quadrants --tile-grid 4x4
+
+# 4. Explicit Local SCB 10X Typhoon-OCR v1.5 Backends (2B bf16, 3B-QAT bf16, or 3B-QAT 4-bit NF4):
 python ocr_runner.py "path/to/scanned_thai.pdf" --output "./ocr_output" --vlm-backend typhoon-2b
 python ocr_runner.py "path/to/scanned_thai.pdf" --output "./ocr_output" --vlm-backend typhoon-3b-4bit
 
-# 3. Surgical Page Slicing (Extract only pages 10-11 in < 900 ms):
+# 5. Surgical Page Slicing & Standalone Image Extraction:
 python ocr_runner.py "path/to/document.pdf" --output "./ocr_output" --pages "10-11"
-
-# 4. Standalone Image OCR + Automatic HTML <table> -> CSV Extraction:
 python ocr_runner.py "path/to/thai_budget_table.png" --output "./ocr_output" --vlm-backend typhoon-2b
 
-# 5. Run the Reproducible Verification & Benchmark Suites:
+# 6. Run the Reproducible Verification, Benchmark & Conformal Evolution Suites:
 python benchmarks/run_benchmark.py
+python benchmarks/run_xocr_evolution.py --verify-zero-leakage
 python benchmarks/run_typhoon_xocr_benchmark.py
 python benchmarks/run_comprehensive_thai_benchmark.py
 ```
@@ -297,8 +305,10 @@ python benchmarks/run_comprehensive_thai_benchmark.py
 #### Deterministic Output Artifacts (`--output`)
 * `extracted_document.md`: Reading-order Markdown (`## Page N`) with **inline GitHub Flavored Markdown tables** (`| Col A | Col B |`).
 * `extracted_text.txt`: Page-delimited plain text (`--- PAGE N ---`).
-* `table_p{page}_{table_id}.csv`: UTF-8 with BOM (`utf-8-sig`) RFC-4180 CSV tables (from both vector PDFs and VLM HTML `<table>` outputs) ready for `pandas.read_csv()` or Excel.
-* `ocr_manifest.json`: Per-page audit telemetry (`page`, `char_count`, `table_count`, `garble_ratio`, `image_area_ratio`, `needs_ocr`, `engine`, and `elapsed_ms`).
+* `table_p{page}_{table_id}.csv`: UTF-8 with BOM (`utf-8-sig`) RFC-4180 CSV tables (vector grids, 3-rule `booktabs`, borderless aligned schedules, and VLM HTML `<table>` outputs) ready for `pandas.read_csv()` or Excel.
+* `ocr_manifest.json`: Per-page audit telemetry (`regime`, `regime_confidence`, `conformal_abstain`, `char_count`, `table_count`, `garble_ratio`, `image_area_ratio`, `stage0_ms`, `needs_ocr`, `needs_vision`, `engine`, `elapsed_ms`, `profile`).
+* `spatial_index.json` *(`--drawing-index`)*: Canonical `A1..D4` grid cell summaries, normalized callout coordinates, aligned tables, and titleblock/legend hints.
+* `view_p{page}_*.png` *(`--render-mode`)*: Adaptive multi-scale drawing renders (`<= 4.5 MiB`) built via single-composite caching on heavy composite sheets.
 
 ### C. Install as an AI Agent Skill (`/xocr`)
 
