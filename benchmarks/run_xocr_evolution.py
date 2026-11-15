@@ -1,4 +1,4 @@
-"""Evolutionary 8D Simplex + Platt + Split-Conformal Calibration for xocr v2.2.0.
+"""Evolutionary 8D Simplex + Platt + Split-Conformal Calibration for xocr v2.3.0.
 
 Zero-leakage evolutionary trainer and auditor:
 - Discovers disjoint PDFs from explicit ``--corpus-dir`` arguments (zero hardcoded
@@ -6,8 +6,8 @@ Zero-leakage evolutionary trainer and auditor:
   PyMuPDF synthetic corpus across all 4 regimes.
 - Enforces document-level ``train / cal / test`` isolation and checks SHA-256 +
   manifest identifiers against optional ``--forbidden-manifest`` files.
-- Optimizes L1-normalized 8D simplex weights (``w[7] <= 0``) and per-regime Platt
-  parameters ``(T, b)`` on ``train``, computes finite-sample split-conformal
+- Optimizes L1-normalized 8D simplex weights (``w[7] <= 0``) on ``train``,
+  calibrates per-regime Platt ``(T, b)`` and finite-sample split-conformal
   ``q_hat`` on ``cal``, and audits generalization on untouched ``test``.
 """
 
@@ -125,7 +125,7 @@ def scan_repo_for_leaks(repo_root, forbidden):
     """Audit public repository files for absolute user paths or manifest IDs/hashes."""
     findings = []
     abs_home_re = re.compile(
-        r"(?:[A-Za-z]:\\\\Users\\\\|[A-Za-z]:/Users/|/Users/[A-Za-z0-9_.-]+/|/home/[A-Za-z0-9_.-]+/)"
+        r"(?:[A-Za-z]:\\Users\\|[A-Za-z]:/Users/|/Users/[A-Za-z0-9_.-]+/|/home/[A-Za-z0-9_.-]+/)"
     )
     skip_dirs = {".git", "__pycache__", ".pytest_cache", "node_modules", "_tmp_evo"}
     exts = {".py", ".json", ".md", ".yaml", ".yml", ".toml", ".txt", ".flake8"}
@@ -276,6 +276,50 @@ def build_synthetic_corpus(base_dir, seed=42):
         doc.close()
         docs.append({"path": pdf_path, "true_regime": "VECTOR_CAD_DRAWING", "is_synthetic": True})
 
+    # 2b. Exploded .SHX stroke-font & rotated-callout CAD sheets (8 docs under VECTOR_CAD_DRAWING)
+    for i in range(4):
+        pdf_path = os.path.join(base_dir, f"syn_shx_cad_{i:02d}.pdf")
+        doc = fitz.open()
+        pw, ph = (1684.0, 1191.0) if i % 2 == 0 else (2384.0, 1684.0)
+        page = doc.new_page(width=pw, height=ph)
+        page.draw_rect(fitz.Rect(30, 30, pw - 30, ph - 30), color=(0.1, 0.1, 0.1), width=0.6)
+        # Simulate exploded .SHX CAD glyphs using 480-600 individual tiny vector strokes
+        n_strokes = 480 + i * 40
+        for k in range(n_strokes):
+            gx = 90.0 + (k % 28) * 42.0 + rng.uniform(-3.0, 3.0)
+            gy = 120.0 + ((k // 28) % 18) * 44.0 + rng.uniform(-3.0, 3.0)
+            page.draw_line(
+                (gx, gy),
+                (gx + rng.uniform(3.0, 11.0), gy + rng.uniform(-10.0, 10.0)),
+                color=(0.1, 0.1, 0.1),
+                width=0.6,
+            )
+        page.insert_text((pw - 260, ph - 80), f"DWG S-{i + 1:02d}", fontsize=10)
+        doc.save(pdf_path)
+        doc.close()
+        docs.append({"path": pdf_path, "true_regime": "VECTOR_CAD_DRAWING", "is_synthetic": True})
+
+    for i in range(4):
+        pdf_path = os.path.join(base_dir, f"syn_rot_cad_{i:02d}.pdf")
+        doc = fitz.open()
+        pw, ph = (1684.0, 1191.0) if i % 2 == 0 else (2384.0, 1684.0)
+        page = doc.new_page(width=pw, height=ph)
+        shape = page.new_shape()
+        shape.draw_rect(fitz.Rect(36, 36, pw - 36, ph - 36))
+        for k in range(180 + i * 20):
+            x0 = rng.uniform(80.0, pw - 320.0)
+            y0 = rng.uniform(80.0, ph - 120.0)
+            shape.draw_line((x0, y0), (x0 + rng.uniform(-150.0, 150.0), y0 + rng.uniform(-110.0, 110.0)))
+        shape.finish(color=(0.18, 0.18, 0.18), width=0.7)
+        shape.commit()
+        page.insert_text((pw - 300, ph - 140), f"SHEET R-{i + 1:02d} AXIS PLAN", fontsize=11)
+        page.insert_text((180, 620), f"GRID AX-{i + 1}", fontsize=10, rotate=90)
+        page.insert_text((420, 320), f"SEC B-{i + 1:02d}", fontsize=10, rotate=270)
+        page.insert_text((760, 520), "SLOPE 1:12", fontsize=9, morph=(fitz.Point(760, 520), fitz.Matrix(45)))
+        doc.save(pdf_path)
+        doc.close()
+        docs.append({"path": pdf_path, "true_regime": "VECTOR_CAD_DRAWING", "is_synthetic": True})
+
     # 3. RASTER_DRAWING_OR_MAP (16 docs): High-res full-page raster or garbled OCR scan
     for i in range(16):
         pdf_path = os.path.join(base_dir, f"syn_raster_{i:02d}.pdf")
@@ -377,22 +421,49 @@ def build_synthetic_corpus(base_dir, seed=42):
     return docs
 
 
+def _sample_doc_page_indices(total_pages, max_pages_per_doc=4):
+    """Select balanced page indices (first, middle, last, intermediate) to cap large docs."""
+    if total_pages <= 0:
+        return []
+    cap = int(max_pages_per_doc or 0)
+    if cap <= 0 or total_pages <= cap:
+        return list(range(total_pages))
+    if cap == 1:
+        return [0]
+    if cap == 2:
+        return [0, total_pages - 1]
+    picks = {0, total_pages // 2, total_pages - 1}
+    step = (total_pages - 1) / float(cap - 1)
+    idx_k = 1
+    while len(picks) < cap and idx_k < cap * 2:
+        cand = min(total_pages - 1, max(0, int(round(idx_k * step))))
+        picks.add(cand)
+        idx_k += 1
+    for fallback in range(total_pages):
+        if len(picks) >= cap:
+            break
+        picks.add(fallback)
+    return sorted(picks)[:cap]
+
+
 def _physical_oracle_regime(page):
     """Derive structural ground-truth regime for discovered external PDFs (no genome circularity)."""
     raw_text, text_dict = ocr_runner._extract_text_and_dict_fast(page)
     qual = ocr_runner.evaluate_page_quality(raw_text, page)
     img_metrics = qual["image_metrics"]
     atoms = ocr_runner._extract_clean_text_atoms(page, text_dict=text_dict)
-    drawings, skipped = ocr_runner._probe_drawings_fast(page, img_metrics)
+    chars = int(qual["char_count"])
+    dmetrics = ocr_runner._fast_drawing_metrics(page, img_metrics=img_metrics)
 
     pw = max(1.0, float(abs(page.rect.width)))
     ph = max(1.0, float(abs(page.rect.height)))
     page_area = pw * ph
     unexp, _ = ocr_runner._compute_canvas_occupancy(page, atoms)
-    chars = int(qual["char_count"])
     garble = float(qual["garble_ratio"])
     img_ratio = float(img_metrics["image_area_ratio"])
-    drw_cnt = len(drawings)
+    drw_cnt = int(dmetrics["vector_drawing_count"])
+    skipped = bool(dmetrics["drawings_skipped"])
+    short_stroke_ratio = float(dmetrics["short_stroke_ratio"])
 
     if img_ratio >= 0.40 and chars >= 120 and garble < 0.05 and (
         page_area >= 900_000.0 or pw > ph * 1.18
@@ -400,6 +471,8 @@ def _physical_oracle_regime(page):
         return "HYBRID_COMPOSITE_DRAWING"
     if img_ratio >= 0.35 and (chars < 120 or garble >= 0.05):
         return "RASTER_DRAWING_OR_MAP"
+    if not skipped and chars < 60 and drw_cnt >= 400 and short_stroke_ratio >= 0.45:
+        return "VECTOR_CAD_DRAWING"
     if (not skipped and drw_cnt >= 120 and chars < 1400) and (
         page_area >= 850_000.0 or unexp >= 0.60
     ):
@@ -409,7 +482,7 @@ def _physical_oracle_regime(page):
     return "DIGITAL_TEXT_TABLE"
 
 
-def discover_external_corpus(corpus_dirs, forbidden):
+def discover_external_corpus(corpus_dirs, forbidden, max_pages_per_doc=4):
     """Discover disjoint real PDFs from CLI --corpus-dir arguments safely."""
     import fitz
 
@@ -450,8 +523,9 @@ def discover_external_corpus(corpus_dirs, forbidden):
                 try:
                     doc = fitz.open(fpath)
                     reg_votes = {}
-                    for p in doc:
-                        reg = _physical_oracle_regime(p)
+                    sampled_indices = _sample_doc_page_indices(len(doc), max_pages_per_doc)
+                    for p_idx in sampled_indices:
+                        reg = _physical_oracle_regime(doc[p_idx])
                         reg_votes[reg] = reg_votes.get(reg, 0) + 1
                     doc.close()
                     if not reg_votes:
@@ -463,14 +537,15 @@ def discover_external_corpus(corpus_dirs, forbidden):
                             "doc_sha256": fhash,
                             "true_regime": dom_reg,
                             "is_synthetic": False,
+                            "sampled_indices": sampled_indices,
                         }
                     )
-                except Exception:
+                except Exception:  # nosec B110
                     continue
     return discovered, blocked_hits
 
 
-def extract_corpus_samples(doc_entries):
+def extract_corpus_samples(doc_entries, max_pages_per_doc=4):
     """Extract 8D feature samples per page with strict document identity tracking."""
     import fitz
 
@@ -481,7 +556,14 @@ def extract_corpus_samples(doc_entries):
         entry["doc_sha256"] = fhash
         doc = fitz.open(fpath)
         is_syn = bool(entry.get("is_synthetic", False))
-        for page_idx, page in enumerate(doc):
+        if is_syn:
+            indices = list(range(len(doc)))
+        else:
+            indices = entry.get("sampled_indices") or _sample_doc_page_indices(
+                len(doc), max_pages_per_doc
+            )
+        for page_idx in indices:
+            page = doc[page_idx]
             raw_text, text_dict = ocr_runner._extract_text_and_dict_fast(page)
             qual = ocr_runner.evaluate_page_quality(raw_text, page)
             res = ocr_runner.classify_page_regime(
@@ -718,40 +800,77 @@ def evolve_xocr_genomes(train_samples, cal_samples, alpha=0.10, seed=42):
             p_map[reg] = _fit_platt_one_vs_rest(scores, labels, sample_weights=ovr_sw)
         return p_map
 
-    def _calibrate_multiclass_scale(w_map, p_map):
-        """Post-fit multi-class logit gain and center shift on train to minimize NLL/ECE."""
-        best_gamma = 1.0
-        best_shift = 0.0
-        best_obj = 1e18
-        sw_sum = max(1e-9, sum(train_sw))
-        for gamma in (0.85, 1.0, 1.25, 1.5, 1.85):
-            for shift_b in (-0.75, -0.25, 0.0, 0.5, 1.0, 1.5, 2.0):
-                scaled = {
+    def _calibrate_multiclass_platt(w_map, init_platt):
+        """Calibrate per-regime (T_r, b_r) on cal_samples for multiclass CE + ECE smoothness."""
+        eval_samples = cal_samples if cal_samples else train_samples
+        n_eval = max(1, len(eval_samples))
+        base_sc = [
+            {r: sum(w_map[r][d] * s["features"][d] for d in range(8)) for r in XOCR_REGIMES}
+            for s in eval_samples
+        ]
+        y_true = [s["true_regime"] for s in eval_samples]
+
+        def _cal_loss(platt_cand):
+            nll = 0.0
+            correct = 0
+            bins = [{"n": 0, "conf": 0.0, "acc": 0.0} for _ in range(10)]
+            for sc_map, tr in zip(base_sc, y_true):
+                probs = {}
+                for r in XOCR_REGIMES:
+                    pr = platt_cand[r]
+                    z = max(-30.0, min(30.0, pr["T"] * sc_map[r] + pr["b"]))
+                    probs[r] = 1.0 / (1.0 + math.exp(-z))
+                denom = max(1e-12, sum(probs.values()))
+                norm = {r: probs[r] / denom for r in XOCR_REGIMES}
+                pred = max(XOCR_REGIMES, key=lambda r: (norm[r], sc_map[r]))
+                conf = norm[pred]
+                is_ok = int(pred == tr)
+                correct += is_ok
+                nll -= math.log(max(1e-6, norm[tr]))
+                b_idx = min(9, int(conf * 10.0))
+                bins[b_idx]["n"] += 1
+                bins[b_idx]["conf"] += conf
+                bins[b_idx]["acc"] += is_ok
+            ece = sum(abs(b["acc"] - b["conf"]) for b in bins if b["n"] > 0) / n_eval
+            err = 1.0 - (correct / float(n_eval))
+            reg_pen = 0.0005 * sum(
+                ((platt_cand[r]["T"] - 10.0) / 10.0) ** 2 + 0.1 * (platt_cand[r]["b"] ** 2)
+                for r in XOCR_REGIMES
+            )
+            return (nll / float(n_eval)) + 2.0 * ece + 2.5 * err + reg_pen
+
+        # Stage 1: coarse global temperature + shift grid
+        best_platt = {r: dict(init_platt[r]) for r in XOCR_REGIMES}
+        best_loss = _cal_loss(best_platt)
+        for gamma in (0.75, 1.0, 1.35, 1.75, 2.25, 2.8):
+            for shift_b in (-2.5, -1.5, -0.75, 0.0, 0.75, 1.5):
+                cand = {
                     r: {
-                        "T": min(28.0, round(p_map[r]["T"] * gamma, 3)),
-                        "b": max(-6.0, min(4.0, round(p_map[r]["b"] * gamma + shift_b, 3))),
+                        "T": max(2.0, min(30.0, round(init_platt[r]["T"] * gamma, 3))),
+                        "b": max(-8.0, min(4.0, round(init_platt[r]["b"] * gamma + shift_b, 3))),
                     }
                     for r in XOCR_REGIMES
                 }
-                nll = 0.0
-                for s, sw in zip(train_samples, train_sw):
-                    _, norm, _ = _predict_probs(s["features"], w_map, scaled)
-                    nll -= sw * math.log(max(1e-6, norm[s["true_regime"]]))
-                avg_nll = nll / sw_sum
-                if avg_nll < best_obj:
-                    best_obj = avg_nll
-                    best_gamma = gamma
-                    best_shift = shift_b
-        return {
-            r: {
-                "T": min(28.0, round(p_map[r]["T"] * best_gamma, 3)),
-                "b": max(
-                    -6.0,
-                    min(4.0, round(p_map[r]["b"] * best_gamma + best_shift, 3)),
-                ),
-            }
-            for r in XOCR_REGIMES
-        }
+                loss = _cal_loss(cand)
+                if loss < best_loss:
+                    best_loss = loss
+                    best_platt = cand
+
+        # Stage 2: cyclic coordinate refinement per regime (T_r, b_r) on cal_samples
+        for step_t, step_b in ((4.0, 1.2), (2.0, 0.6), (1.0, 0.25), (0.4, 0.1)):
+            for r in XOCR_REGIMES:
+                for dt in (-step_t, 0.0, step_t):
+                    for db in (-step_b, 0.0, step_b):
+                        if dt == 0.0 and db == 0.0:
+                            continue
+                        cand = {k: dict(v) for k, v in best_platt.items()}
+                        cand[r]["T"] = max(2.0, min(32.0, round(cand[r]["T"] + dt, 3)))
+                        cand[r]["b"] = max(-8.0, min(4.0, round(cand[r]["b"] + db, 3)))
+                        loss = _cal_loss(cand)
+                        if loss < best_loss - 1e-6:
+                            best_loss = loss
+                            best_platt = cand
+        return best_platt
 
     def _train_objective(w_map):
         p_map = _fit_all_platt(w_map)
@@ -812,7 +931,7 @@ def evolve_xocr_genomes(train_samples, cal_samples, alpha=0.10, seed=42):
             best_score = cand_score
             best_platt = cand_platt
 
-    best_platt = _calibrate_multiclass_scale(best_w, best_platt)
+    best_platt = _calibrate_multiclass_platt(best_w, best_platt)
 
     # Finite-sample split-conformal quantile on untouched calibration split
     nonconf_scores = []
@@ -832,7 +951,7 @@ def evolve_xocr_genomes(train_samples, cal_samples, alpha=0.10, seed=42):
     q_hat = round(max(0.05, min(0.95, q_hat)), 4)
 
     return {
-        "version": "2.2.0",
+        "version": "2.3.0",
         "feature_names": list(XOCR_FEATURE_NAMES),
         "regimes": list(XOCR_REGIMES),
         "alpha": round(float(alpha), 4),
@@ -844,7 +963,7 @@ def evolve_xocr_genomes(train_samples, cal_samples, alpha=0.10, seed=42):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Zero-leakage evolutionary trainer for xocr v2.2.0 8D simplex genomes."
+        description="Zero-leakage evolutionary trainer for xocr v2.3.0 8D simplex genomes."
     )
     parser.add_argument(
         "--corpus-dir",
@@ -864,8 +983,16 @@ def main():
     )
     parser.add_argument(
         "--out-genomes",
+        "--output",
+        dest="out_genomes",
         default=os.path.join(REPO_ROOT, "resources", "xocr_genomes.json"),
         help="Output path for evolved xocr_genomes.json.",
+    )
+    parser.add_argument(
+        "--max-pages-per-doc",
+        type=int,
+        default=4,
+        help="Maximum balanced pages sampled per external PDF (default: 4).",
     )
     parser.add_argument(
         "--alpha",
@@ -898,7 +1025,11 @@ def main():
 
         blocked_hits = []
         if args.corpus_dir:
-            ext_docs, blocked_hits = discover_external_corpus(args.corpus_dir, forbidden)
+            ext_docs, blocked_hits = discover_external_corpus(
+                args.corpus_dir,
+                forbidden,
+                max_pages_per_doc=args.max_pages_per_doc,
+            )
             all_docs.extend(ext_docs)
 
         if not all_docs:
@@ -915,9 +1046,15 @@ def main():
         if overlap_tc or overlap_tt or overlap_ct:
             raise AssertionError("Document hash overlap detected across train/cal/test splits!")
 
-        train_samples = extract_corpus_samples(train_docs)
-        cal_samples = extract_corpus_samples(cal_docs)
-        test_samples = extract_corpus_samples(test_docs)
+        train_samples = extract_corpus_samples(
+            train_docs, max_pages_per_doc=args.max_pages_per_doc
+        )
+        cal_samples = extract_corpus_samples(
+            cal_docs, max_pages_per_doc=args.max_pages_per_doc
+        )
+        test_samples = extract_corpus_samples(
+            test_docs, max_pages_per_doc=args.max_pages_per_doc
+        )
 
         genomes = evolve_xocr_genomes(
             train_samples,
@@ -957,8 +1094,9 @@ def main():
 
         out_path = os.path.abspath(args.out_genomes)
         os.makedirs(os.path.dirname(out_path), exist_ok=True)
-        with open(out_path, "w", encoding="utf-8") as f:
+        with open(out_path, "w", encoding="utf-8", newline="\n") as f:
             json.dump(genomes, f, ensure_ascii=False, indent=2)
+            f.write("\n")
 
         leak_findings = []
         if args.verify_zero_leakage:

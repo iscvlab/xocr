@@ -1,6 +1,6 @@
 # XOCR (`/xocr`) - High-Speed Hybrid Document AI, Spatial CAD Drawing Router, Table Surgery & Local VLM Engine
 
-[![Version](https://img.shields.io/badge/Release-v2.2.0-121417?style=flat-square)](https://github.com/iscvlab/xocr)
+[![Version](https://img.shields.io/badge/Release-v2.3.0-121417?style=flat-square)](https://github.com/iscvlab/xocr)
 [![License: MIT](https://img.shields.io/badge/License-MIT-059669?style=flat-square)](./LICENSE)
 [![Speed](https://img.shields.io/badge/Vector%20Speed-~97%20ms%2Fpage-D97706?style=flat-square)](#2-empirical-3-axis-benchmarks)
 [![Thai VLM](https://img.shields.io/badge/Thai%20VLM-scb10x%2Ftyphoon--ocr1.5--2b%20%26%203b--qat-059669?style=flat-square)](https://huggingface.co/typhoon-ai/typhoon-ocr1.5-2b)
@@ -13,13 +13,14 @@
 
 ---
 
-## ⚡ TL;DR - Performance, Calibration & Drawing Intelligence (`v2.2.0`)
+## ⚡ TL;DR - Performance, Calibration & Drawing Intelligence (`v2.3.0`)
 
 * **5 Hardware Profiles & CPU-Safe Guarantee (`--profile nano|edge|workstation|max|auto`)**: Strictly avoids importing `torch` under `nano` and `edge` (`"torch" not in sys.modules`), running zero-dependency PyMuPDF + Pillow extraction on laptops/CI while unlocking CUDA VLMs lazily on `workstation`/`max`.
-* **Stage 0 Zero-Hang Multi-Layer Probing (`< 50 ms`)**: Queries `page.get_images(full=False)` and single-pass `TextPage` (`TEXTFLAGS_TEXT`), bypassing `get_image_info()` / `get_image_rects()` on dense multi-layer sheets (`> 10` images, `> 4` images with `>= 4M` px, or `>= 40M` total image px) to eliminate ~190 s freezes.
-* **4-Regime 8D Simplex + Platt + Split-Conformal Router (`resources/xocr_genomes.json`)**: Classifies pages into `DIGITAL_TEXT_TABLE`, `VECTOR_CAD_DRAWING`, `RASTER_DRAWING_OR_MAP`, and `HYBRID_COMPOSITE_DRAWING` (`test accuracy = 96.67%`, `macro_f1 = 0.9365`, `conformal_coverage = 93.33%`, `conformal_q_hat = 0.4877`, zero-leakage verified via [`benchmarks/run_xocr_evolution.py`](./benchmarks/run_xocr_evolution.py)).
-* **Borderless Coordinate-Aligned Tables & Canonical `A1..D4` Spatial CAD Index**: Recovers borderless master-plan sidebars and numeric schedules alongside 3-rule `booktabs` tables, emits `--drawing-index` (`spatial_index.json`), and renders multi-scale views (`overview`, `crop`, `around_text`, `tile`, `quadrants`) via single-composite caching with a `<= 4.5 MiB` PNG size cap.
-* **Hybrid Page Router (`--mode auto`) & 100% Offline VLMs**: Extracts born-digital vector pages in **`19-97 ms/page`** with **`100%` LaTeX `booktabs` recall**, pairing seamlessly with **SCB 10X `Typhoon-OCR v1.5`** and **Baidu `Unlimited-OCR-2`** + HTML `<table>` → CSV surgery on scanned pages.
+* **Stage 0 Zero-Hang Multi-Layer Probing (`< 50 ms`) & `.SHX` CAD Detector**: Queries `page.get_images(full=False)` and single-pass `TextPage`, bypassing `get_image_info()` / `get_image_rects()` on heavy composite sheets, while flagging exploded `.SHX` stroke-font CAD sheets (`short_stroke_ratio >= 0.45`, `drawings >= 400`, `< 35` chars) with `exploded_glyphs_suspected=True`.
+* **4-Regime 8D Simplex + Platt + Split-Conformal Router (`resources/xocr_genomes.json`)**: Classifies pages into `DIGITAL_TEXT_TABLE`, `VECTOR_CAD_DRAWING`, `RASTER_DRAWING_OR_MAP`, and `HYBRID_COMPOSITE_DRAWING` (`test accuracy = 100.0%`, `macro_f1 = 1.0`, `ece = 0.0350`, `conformal_coverage = 95.0%`, `conformal_q_hat = 0.2046` across `54` external + `72` synthetic docs, zero-leakage verified via [`benchmarks/run_xocr_evolution.py`](./benchmarks/run_xocr_evolution.py)).
+* **Faux-Bold De-Ghosting & Orientation-Aware CAD Callouts**: `_extract_text_and_dict_fast` strips micro-shifted/duplicate faux-bold spans (`GG::ParkingParking` → `G : Parking`) with zero overhead on normal pages, and `_extract_clean_text_atoms` orders `90°`/`270°`/`45°` callouts along `line["dir"]` without cross-merging parallel strings.
+* **Adaptive Canvas Tiling, Thai Script Guard & `<10 ms` `A1..D4` ROI Sniper**: `compute_unexplained_canvas_bbox` crops dense sidebars (`>= 80` chars), `tile_and_stitch_canvas` renders one cached composite into overlapping `3x2`/`2x2` (`<= 1800px`) tiles with seam Jaccard deduplication and HTML `<table>` → `.csv` extraction, `ocr_image_local` skips Latin-only `RapidOCR` on Thai pages when Tesseract `tha` is absent, and `--sniper-query` / `--xlaya-bridge` (`rank_spatial_rois`) pinpoints top `A1..D4` ROIs in `<10 ms`.
+* **Borderless Coordinate-Aligned Tables, Canonical `A1..D4` Spatial Index & 100% Offline VLMs**: Recovers borderless schedules alongside 3-rule `booktabs` (`19-97 ms/page` born-digital), emits `--drawing-index` (`spatial_index.json`), renders multi-scale PNG views (`<= 4.5 MiB`), and pairs cleanly with **SCB 10X `Typhoon-OCR v1.5`** and **Baidu `Unlimited-OCR-2`**.
 
 ### Horizontal Bar Comparison (`RTX 5060 Ti 16 GB VRAM` • `1-by-1 Sequential GPU`)
 
@@ -34,7 +35,7 @@
 
 ---
 
-## 1. Architecture & Pluggable Language VLM Ecosystem (`v2.1.0`)
+## 1. Architecture & Pluggable Language VLM Ecosystem (`v2.3.0`)
 
 ### A. How `XOCR` Pairs with Language-Specific VLM Backends
 
@@ -281,9 +282,11 @@ python ocr_runner.py --self-test --profile nano
 # 2. Hybrid Auto Mode (Vector + Booktabs + Aligned Tables, Typhoon-OCR v1.5 on scans):
 python ocr_runner.py "path/to/document.pdf" --output "./ocr_output" --mode auto --profile auto
 
-# 3. Spatial CAD Drawing Index (A1..D4) + Multi-Scale Overview / Quadrant Views (CPU nano):
+# 3. Spatial CAD Drawing Index (A1..D4), Multi-Scale Views & <10 ms ROI Sniper (CPU nano):
 python ocr_runner.py "path/to/master_plan.pdf" --output "./ocr_output" \
-  --profile nano --drawing-index --render-mode overview
+  --profile nano --drawing-index --sniper-query "PARKING" --render-mode overview
+python ocr_runner.py "path/to/master_plan.pdf" --output "./ocr_output" \
+  --profile nano --sniper-query "GRID A-01" --xlaya-bridge
 python ocr_runner.py "path/to/master_plan.pdf" --output "./ocr_output" \
   --profile nano --render-mode quadrants --tile-grid 4x4
 
@@ -306,7 +309,7 @@ python benchmarks/run_comprehensive_thai_benchmark.py
 * `extracted_document.md`: Reading-order Markdown (`## Page N`) with **inline GitHub Flavored Markdown tables** (`| Col A | Col B |`).
 * `extracted_text.txt`: Page-delimited plain text (`--- PAGE N ---`).
 * `table_p{page}_{table_id}.csv`: UTF-8 with BOM (`utf-8-sig`) RFC-4180 CSV tables (vector grids, 3-rule `booktabs`, borderless aligned schedules, and VLM HTML `<table>` outputs) ready for `pandas.read_csv()` or Excel.
-* `ocr_manifest.json`: Per-page audit telemetry (`regime`, `regime_confidence`, `conformal_abstain`, `char_count`, `table_count`, `garble_ratio`, `image_area_ratio`, `stage0_ms`, `needs_ocr`, `needs_vision`, `engine`, `elapsed_ms`, `profile`).
+* `ocr_manifest.json`: Per-page audit telemetry (`regime`, `regime_confidence`, `conformal_abstain`, `char_count`, `table_count`, `garble_ratio`, `image_area_ratio`, `exploded_glyphs_suspected`, `short_stroke_ratio`, `tiled_canvas`, `ocr_warning`, `stage0_ms`, `needs_ocr`, `needs_vision`, `engine`, `elapsed_ms`, `profile`, `sniper_rois`).
 * `spatial_index.json` *(`--drawing-index`)*: Canonical `A1..D4` grid cell summaries, normalized callout coordinates, aligned tables, and titleblock/legend hints.
 * `view_p{page}_*.png` *(`--render-mode`)*: Adaptive multi-scale drawing renders (`<= 4.5 MiB`) built via single-composite caching on heavy composite sheets.
 
@@ -330,7 +333,7 @@ Copy `skills/xocr` into your agent platform's skills directory (or install the f
 
 ## 4. License & Upstream Citations
 
-Released under the **[MIT License](./LICENSE)** by **[ISCV | Isocurve Research Lab (`@iscvlab`)](https://github.com/iscvlab)** (Founded by **[Napat (Tan) Phasundhiae (`@napattan`)](https://github.com/napattan)**).
+Released under the **[MIT License](./LICENSE)** by **[ISCV | Isocurve Research Lab (`@iscvlab`)](https://github.com/iscvlab)**.
 
 Tier 1 and Tier 2 VLM backends interoperate with SCB 10X's open-source **[`Typhoon-OCR v1.5`](https://github.com/scb-10x/typhoon-ocr)** models (Apache-2.0 License) and Baidu's open-source **[`Unlimited-OCR` and `Unlimited-OCR 2`](https://github.com/baidu/Unlimited-OCR)** models (MIT License). If you use these VLM backends in academic work, please cite the upstream papers:
 
