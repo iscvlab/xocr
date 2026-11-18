@@ -447,7 +447,7 @@ def run_suite_d_multipage_pdfs() -> dict:
         easy_chars = 0
         for p_idx in range(doc.page_count):
             pix = doc[p_idx].get_pixmap(dpi=200)
-            png_p = os.path.join(tmpdir, f"p_{p_idx+1}.png")
+            png_p = os.path.join(tmpdir, f"p_{p_idx + 1}.png")
             pix.save(png_p)
             r = ocr_runner.ocr_image_local(png_p, langs=["th", "en"])
             easy_chars += ocr_runner.non_ws_count(r.get("text", ""))

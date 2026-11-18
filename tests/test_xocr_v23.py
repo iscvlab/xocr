@@ -9,7 +9,6 @@ import types
 from pathlib import Path
 
 import fitz
-import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = REPO_ROOT / "skills" / "xocr" / "scripts"
@@ -730,4 +729,3 @@ def test_critic1_superscript_whitespace_and_rotated_tables():
         {"text": "B2", "x0": 200.0, "y0": 150.0, "x1": 212.0, "y1": 180.0, "dir": (0.0, -1.0)},
     ]
     assert ocr_runner._extract_aligned_block_tables(None, atoms=fake_rot_atoms) == []
-

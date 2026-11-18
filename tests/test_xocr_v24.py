@@ -214,7 +214,10 @@ def test_module2_sheet_callouts_spatial_index_sniper_and_graph(tmp_path):
     p1.insert_text((636, 382), "A-302", fontsize=8)
 
     # Delta triangle ("5") + 8-arc revision cloud
-    p1.draw_polyline([fitz.Point(340, 420), fitz.Point(355, 395), fitz.Point(370, 420), fitz.Point(340, 420)], width=0.8)
+    p1.draw_polyline(
+        [fitz.Point(340, 420), fitz.Point(355, 395), fitz.Point(370, 420), fitz.Point(340, 420)],
+        width=0.8,
+    )
     p1.insert_text((351, 416), "5", fontsize=8)
     sh = p1.new_shape()
     pts = [(260 + k * 15, 380) for k in range(9)]
@@ -279,7 +282,10 @@ def test_module2_sheet_callouts_spatial_index_sniper_and_graph(tmp_path):
     assert graph["sheets"] == {"A-101": 1, "S-501": 2}
     assert graph["dangling_targets"] == ["A-302", "E-999", "M-201"]
     resolved_edges = [e for e in graph["edges"] if e["resolved"]]
-    assert any(e["from_sheet"] == "A-101" and e["target_sheet"] == "S-501" and e["detail_no"] == "3" for e in resolved_edges)
+    assert any(
+        e["from_sheet"] == "A-101" and e["target_sheet"] == "S-501" and e["detail_no"] == "3"
+        for e in resolved_edges
+    )
     assert any(e["from_sheet"] == "S-501" and e["target_sheet"] == "A-101" for e in resolved_edges)
 
 
@@ -434,11 +440,19 @@ def test_module3_extract_tables_meta_and_6gate_stitching(tmp_path):
     assert len(res_g1_cont["merge_events"]) == 1
 
     # 3. Gate 2: Terminal Grand Total / Thai total blocks vs bridge carry rows stripped
-    t_grand = {"page": 1, "rows": [["Item", "Cost"], ["A", "100"], ["Grand Total", "100"]], "col_bounds_norm": [[0.1, 0.5], [0.5, 0.8]]}
+    t_grand = {
+        "page": 1,
+        "rows": [["Item", "Cost"], ["A", "100"], ["Grand Total", "100"]],
+        "col_bounds_norm": [[0.1, 0.5], [0.5, 0.8]],
+    }
     t_next = {"page": 2, "rows": [["Item", "Cost"], ["B", "200"]], "col_bounds_norm": [[0.1, 0.5], [0.5, 0.8]]}
     assert ocr_runner.stitch_multipage_tables([t_grand, t_next])["merge_events"] == []
 
-    t_thai_tot = {"page": 1, "rows": [["รายการ", "ราคา"], ["A", "100"], ["รวมทั้งสิ้น", "100"]], "col_bounds_norm": [[0.1, 0.5], [0.5, 0.8]]}
+    t_thai_tot = {
+        "page": 1,
+        "rows": [["รายการ", "ราคา"], ["A", "100"], ["รวมทั้งสิ้น", "100"]],
+        "col_bounds_norm": [[0.1, 0.5], [0.5, 0.8]],
+    }
     assert ocr_runner.stitch_multipage_tables([t_thai_tot, t_next])["merge_events"] == []
 
     t_cf = {
@@ -652,7 +666,8 @@ def test_evolution_audit_non_clobbering_and_zero_leakage():
 
 
 def test_wave25_critic1_regressions(tmp_path):
-    """Regression suite for Wave 2A Critic 1 catches: missing --diff-with, unlabelled-only positional fallback, multi-table FALS-R2-07 CSV index."""
+    """Regression suite for Wave 2A Critic 1 catches: missing --diff-with, unlabelled-only
+    positional fallback, and multi-table FALS-R2-07 CSV index."""
     # 1. Missing --diff-with returns clean CLI JSON error without Python traceback
     base_pdf = tmp_path / "base_ok.pdf"
     d0 = fitz.open()
@@ -709,7 +724,8 @@ def test_wave25_critic1_regressions(tmp_path):
     assert [s["primary_sheet_id"] for s in diff_lbl["removed_sheets"]] == ["S-501"]
     assert [s["primary_sheet_id"] for s in diff_lbl["added_sheets"]] == ["M-301"]
 
-    # 3. Page 2 with [T2a (stitched into P1), T2b (remaining on P2)] re-indexes CSV as table_p2_1.csv matching MD Table 2.1
+    # 3. Page 2 with [T2a (stitched into P1), T2b (remaining on P2)] re-indexes CSV
+    #    as table_p2_1.csv matching MD Table 2.1
     pdf_mt = tmp_path / "multi_table_p2_stitch.pdf"
     d_mt = fitz.open()
     col_xs = [60, 180, 400, 520]
