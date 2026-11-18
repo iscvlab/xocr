@@ -1,6 +1,6 @@
 # XOCR (`/xocr`) - High-Speed Hybrid Document AI, Spatial CAD Drawing Router, Table Surgery & Local VLM Engine
 
-[![Version](https://img.shields.io/badge/Release-v2.3.0-121417?style=flat-square)](https://github.com/iscvlab/xocr)
+[![Version](https://img.shields.io/badge/Release-v2.4.0-121417?style=flat-square)](https://github.com/iscvlab/xocr)
 [![License: MIT](https://img.shields.io/badge/License-MIT-059669?style=flat-square)](./LICENSE)
 [![Speed](https://img.shields.io/badge/Vector%20Speed-~97%20ms%2Fpage-D97706?style=flat-square)](#2-empirical-3-axis-benchmarks)
 [![Thai VLM](https://img.shields.io/badge/Thai%20VLM-scb10x%2Ftyphoon--ocr1.5--2b%20%26%203b--qat-059669?style=flat-square)](https://huggingface.co/typhoon-ai/typhoon-ocr1.5-2b)
@@ -13,14 +13,14 @@
 
 ---
 
-## ⚡ TL;DR - Performance, Calibration & Drawing Intelligence (`v2.3.0`)
+## ⚡ TL;DR - Performance, Calibration & Drawing Intelligence (`v2.4.0`)
 
 * **5 Hardware Profiles & CPU-Safe Guarantee (`--profile nano|edge|workstation|max|auto`)**: Strictly avoids importing `torch` under `nano` and `edge` (`"torch" not in sys.modules`), running zero-dependency PyMuPDF + Pillow extraction on laptops/CI while unlocking CUDA VLMs lazily on `workstation`/`max`.
 * **Stage 0 Zero-Hang Multi-Layer Probing (`< 50 ms`) & `.SHX` CAD Detector**: Queries `page.get_images(full=False)` and single-pass `TextPage`, bypassing `get_image_info()` / `get_image_rects()` on heavy composite sheets, while flagging exploded `.SHX` stroke-font CAD sheets (`short_stroke_ratio >= 0.45`, `drawings >= 400`, `< 35` chars) with `exploded_glyphs_suspected=True`.
-* **4-Regime 8D Simplex + Platt + Split-Conformal Router (`resources/xocr_genomes.json`)**: Classifies pages into `DIGITAL_TEXT_TABLE`, `VECTOR_CAD_DRAWING`, `RASTER_DRAWING_OR_MAP`, and `HYBRID_COMPOSITE_DRAWING` (`test accuracy = 100.0%`, `macro_f1 = 1.0`, `ece = 0.0350`, `conformal_coverage = 95.0%`, `conformal_q_hat = 0.2046` across `54` external + `72` synthetic docs, zero-leakage verified via [`benchmarks/run_xocr_evolution.py`](./benchmarks/run_xocr_evolution.py)).
-* **Faux-Bold De-Ghosting & Orientation-Aware CAD Callouts**: `_extract_text_and_dict_fast` strips micro-shifted/duplicate faux-bold spans (`GG::ParkingParking` → `G : Parking`) with zero overhead on normal pages, and `_extract_clean_text_atoms` orders `90°`/`270°`/`45°` callouts along `line["dir"]` without cross-merging parallel strings.
-* **Adaptive Canvas Tiling, Thai Script Guard & `<10 ms` `A1..D4` ROI Sniper**: `compute_unexplained_canvas_bbox` crops dense sidebars (`>= 80` chars), `tile_and_stitch_canvas` renders one cached composite into overlapping `3x2`/`2x2` (`<= 1800px`) tiles with seam Jaccard deduplication and HTML `<table>` → `.csv` extraction, `ocr_image_local` skips Latin-only `RapidOCR` on Thai pages when Tesseract `tha` is absent, and `--sniper-query` / `--xlaya-bridge` (`rank_spatial_rois`) pinpoints top `A1..D4` ROIs in `<10 ms`.
-* **Borderless Coordinate-Aligned Tables, Canonical `A1..D4` Spatial Index & 100% Offline VLMs**: Recovers borderless schedules alongside 3-rule `booktabs` (`19-97 ms/page` born-digital), emits `--drawing-index` (`spatial_index.json`), renders multi-scale PNG views (`<= 4.5 MiB`), and pairs cleanly with **SCB 10X `Typhoon-OCR v1.5`** and **Baidu `Unlimited-OCR-2`**.
+* **4-Regime 8D Simplex + Platt + Split-Conformal Router (`resources/xocr_genomes.json`)**: Classifies pages into `DIGITAL_TEXT_TABLE`, `VECTOR_CAD_DRAWING`, `RASTER_DRAWING_OR_MAP`, and `HYBRID_COMPOSITE_DRAWING` (`test accuracy = 100.0%`, `macro_f1 = 1.0`, `ece = 0.0350`, `conformal_coverage = 95.0%`, `conformal_q_hat = 0.2046` across `54` external + `72` synthetic docs, non-clobbering zero-leakage verified via [`benchmarks/run_xocr_evolution.py`](./benchmarks/run_xocr_evolution.py)).
+* **Deterministic CAD Grid-Bubble Axes, Cross-Sheet Callout Graph & Drawing Diff (`v2.4.0`)**: `extract_grid_axes` & `resolve_grid_ref` parse perimeter circular/octagonal bubbles (`2.1 < 10`, `Z < AA`, top-down/bottom-up Y, dual `secondary_axes`, keynote/bisector rejection, bracketed `None` outside grid bounds); `extract_sheet_callouts` & `build_callout_graph` build cross-sheet edge graphs (`sheets`, `edges`, `dangling_targets`); and `diff_pdf_drawings` (`--diff-with <OLD_PDF>`) matches sheets by `primary_sheet_id`, tolerance-matches vector atoms (`<= 0.015` norm / `<= 2.0 pt` jitter = `0` diff), diffs numeric schedule cells (`numeric_delta`), and flags `72 DPI` `4x4` tile `MAD > 0.012`.
+* **6-Gate Multi-Page Table Continuation Stitching (`stitch_multipage_tables`)**: Recovers cross-page tables (`p -> p+1 -> p+2`) across consecutive seams with blank-column pruning recovery (`extract_tables_from_page(..., return_meta=True)`), X-IoU `>= 0.80` / center drift `<= 0.025`, repeated-header vs distinct-header `A_neg` shields, terminal-total shields, bridge carry-row stripping (`Carried Forward`/`Brought Forward`/`Subtotal`/`ยอดยกไป`/`ยอดยกมา`), disk CSV reconciliation, and `--no-stitch-tables` opt-out.
+* **Faux-Bold De-Ghosting, Orientation-Aware Callouts & Adaptive `<10 ms` `A1..D4` Sniper**: `_extract_text_and_dict_fast` strips micro-shifted/duplicate faux-bold spans (`GG::ParkingParking` → `G : Parking`), `_extract_clean_text_atoms` orders `90°`/`270°`/`45°` callouts, `tile_and_stitch_canvas` renders one cached composite for large raster sheets, `ocr_image_local` skips Latin-only `RapidOCR` on Thai pages when Tesseract `tha` is absent, and `--sniper-query` / `--xlaya-bridge` (`rank_spatial_rois`, `+2.5` grid/callout boost) pinpoints top `A1..D4` ROIs in `<10 ms`.
 
 ### Horizontal Bar Comparison (`RTX 5060 Ti 16 GB VRAM` • `1-by-1 Sequential GPU`)
 
@@ -35,7 +35,7 @@
 
 ---
 
-## 1. Architecture & Pluggable Language VLM Ecosystem (`v2.3.0`)
+## 1. Architecture & Pluggable Language VLM Ecosystem (`v2.4.0`)
 
 ### A. How `XOCR` Pairs with Language-Specific VLM Backends
 
@@ -294,8 +294,10 @@ python ocr_runner.py "path/to/master_plan.pdf" --output "./ocr_output" \
 python ocr_runner.py "path/to/scanned_thai.pdf" --output "./ocr_output" --vlm-backend typhoon-2b
 python ocr_runner.py "path/to/scanned_thai.pdf" --output "./ocr_output" --vlm-backend typhoon-3b-4bit
 
-# 5. Surgical Page Slicing & Standalone Image Extraction:
+# 5. Surgical Page Slicing, Drawing Revision Diff, Table Stitch Opt-Out & Image Extraction:
 python ocr_runner.py "path/to/document.pdf" --output "./ocr_output" --pages "10-11"
+python ocr_runner.py "path/to/rev2.pdf" --diff-with "path/to/rev1.pdf" --output "./ocr_output" --profile nano
+python ocr_runner.py "path/to/document.pdf" --output "./ocr_output" --no-stitch-tables
 python ocr_runner.py "path/to/thai_budget_table.png" --output "./ocr_output" --vlm-backend typhoon-2b
 
 # 6. Run the Reproducible Verification, Benchmark & Conformal Evolution Suites:
@@ -306,11 +308,12 @@ python benchmarks/run_comprehensive_thai_benchmark.py
 ```
 
 #### Deterministic Output Artifacts (`--output`)
-* `extracted_document.md`: Reading-order Markdown (`## Page N`) with **inline GitHub Flavored Markdown tables** (`| Col A | Col B |`).
+* `extracted_document.md`: Reading-order Markdown (`## Page N`) with **inline GitHub Flavored Markdown tables** (`| Col A | Col B |`) and optional `## Drawing Revision Diff`.
 * `extracted_text.txt`: Page-delimited plain text (`--- PAGE N ---`).
-* `table_p{page}_{table_id}.csv`: UTF-8 with BOM (`utf-8-sig`) RFC-4180 CSV tables (vector grids, 3-rule `booktabs`, borderless aligned schedules, and VLM HTML `<table>` outputs) ready for `pandas.read_csv()` or Excel.
-* `ocr_manifest.json`: Per-page audit telemetry (`regime`, `regime_confidence`, `conformal_abstain`, `char_count`, `table_count`, `garble_ratio`, `image_area_ratio`, `exploded_glyphs_suspected`, `short_stroke_ratio`, `tiled_canvas`, `ocr_warning`, `stage0_ms`, `needs_ocr`, `needs_vision`, `engine`, `elapsed_ms`, `profile`, `sniper_rois`).
-* `spatial_index.json` *(`--drawing-index`)*: Canonical `A1..D4` grid cell summaries, normalized callout coordinates, aligned tables, and titleblock/legend hints.
+* `table_p{page}_{table_id}.csv`: UTF-8 with BOM (`utf-8-sig`) RFC-4180 CSV tables (stitched multi-page tables overwrite `table_p{start_page}_{id}.csv` and remove superseded continuation fragment CSVs unless `--no-stitch-tables` is passed) ready for `pandas.read_csv()` or Excel.
+* `ocr_manifest.json`: Per-page audit telemetry (`regime`, `regime_confidence`, `conformal_abstain`, `char_count`, `table_count`, `table_merge_events`, `garble_ratio`, `image_area_ratio`, `exploded_glyphs_suspected`, `short_stroke_ratio`, `tiled_canvas`, `ocr_warning`, `stage0_ms`, `needs_ocr`, `needs_vision`, `engine`, `elapsed_ms`, `profile`, `sniper_rois`, `drawing_diff_summary`).
+* `spatial_index.json` *(`--drawing-index`)*: Canonical `A1..D4` grid cell summaries, `grid_axes`, `primary_sheet_id`, `callouts`, `revision_deltas`, `callout_graph`, `grid_ref`-tagged callouts/tables, and titleblock/legend hints.
+* `drawing_diff.json` *(`--diff-with`)*: Sheet-matched revision diff report (`atom_diffs`, `callout_diffs`, `revision_diffs`, `table_cell_diffs` with `numeric_delta`, and `72 DPI` `4x4` `changed_tiles`).
 * `view_p{page}_*.png` *(`--render-mode`)*: Adaptive multi-scale drawing renders (`<= 4.5 MiB`) built via single-composite caching on heavy composite sheets.
 
 ### C. Install as an AI Agent Skill (`/xocr`)

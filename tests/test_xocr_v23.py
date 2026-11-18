@@ -34,7 +34,8 @@ def _make_blank_png_bytes(width=900, height=650):
 
 def test_version_seam_symbols_and_mirrors_lf():
     """Verify __version__, SEAM_A_SYMBOLS, byte parity of root mirrors, and strict LF endings."""
-    assert ocr_runner.__version__ == "2.3.0"
+    ver_tuple = tuple(int(part) for part in ocr_runner.__version__.split(".")[:3])
+    assert ver_tuple >= (2, 3, 0)
     required_v23 = {
         "compute_unexplained_canvas_bbox",
         "tile_and_stitch_canvas",

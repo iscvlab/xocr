@@ -125,7 +125,8 @@ def scan_repo_for_leaks(repo_root, forbidden):
     """Audit public repository files for absolute user paths or manifest IDs/hashes."""
     findings = []
     abs_home_re = re.compile(
-        r"(?:[A-Za-z]:\\Users\\|[A-Za-z]:/Users/|/Users/[A-Za-z0-9_.-]+/|/home/[A-Za-z0-9_.-]+/)"
+        r"(?:[A-Za-z]:[\\/]+Users[\\/]|(?:^|[\s\"'`(])Users[\\/]|"
+        r"/Users/[A-Za-z0-9_.-]+/|/home/[A-Za-z0-9_.-]+/)"
     )
     skip_dirs = {".git", "__pycache__", ".pytest_cache", "node_modules", "_tmp_evo"}
     exts = {".py", ".json", ".md", ".yaml", ".yml", ".toml", ".txt", ".flake8"}
@@ -985,8 +986,14 @@ def main():
         "--out-genomes",
         "--output",
         dest="out_genomes",
-        default=os.path.join(REPO_ROOT, "resources", "xocr_genomes.json"),
-        help="Output path for evolved xocr_genomes.json.",
+        default=None,
+        help="Optional output path for evolved xocr_genomes.json (omit for non-clobbering audit).",
+    )
+    parser.add_argument(
+        "--check-only",
+        dest="check_only",
+        action="store_true",
+        help="Audit splits, frozen genomes, and zero-leakage without writing files.",
     )
     parser.add_argument(
         "--max-pages-per-doc",
@@ -1092,11 +1099,37 @@ def main():
             "test": test_metrics,
         }
 
-        out_path = os.path.abspath(args.out_genomes)
-        os.makedirs(os.path.dirname(out_path), exist_ok=True)
-        with open(out_path, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(genomes, f, ensure_ascii=False, indent=2)
-            f.write("\n")
+        frozen_repo_paths = {
+            os.path.abspath(os.path.join(REPO_ROOT, "resources", "xocr_genomes.json")),
+            os.path.abspath(
+                os.path.join(REPO_ROOT, "skills", "xocr", "resources", "xocr_genomes.json")
+            ),
+        }
+        frozen_repo_path = os.path.abspath(
+            os.path.join(REPO_ROOT, "resources", "xocr_genomes.json")
+        )
+        out_path = None
+        if args.out_genomes and not args.check_only:
+            cand_out = os.path.abspath(args.out_genomes)
+            if cand_out in frozen_repo_paths and args.verify_zero_leakage:
+                raise ValueError(
+                    "Refusing to overwrite frozen resources/xocr_genomes.json during "
+                    "--verify-zero-leakage; pass a separate --out-genomes path or use --check-only."
+                )
+            out_path = cand_out
+            os.makedirs(os.path.dirname(out_path), exist_ok=True)
+            with open(out_path, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(genomes, f, ensure_ascii=False, indent=2)
+                f.write("\n")
+
+        # Verify frozen repository genomes invariants remain intact
+        if os.path.isfile(frozen_repo_path):
+            with open(frozen_repo_path, "r", encoding="utf-8") as fg:
+                frozen_g = json.load(fg)
+            for reg, w in (frozen_g.get("weights") or {}).items():
+                assert len(w) == 8, f"frozen {reg}: expected 8 weights"
+                assert abs(sum(abs(x) for x in w) - 1.0) <= 1e-3, f"frozen {reg}: L1 drift"
+                assert w[7] <= 0.0, f"frozen {reg}: w[7] must be <= 0"
 
         leak_findings = []
         if args.verify_zero_leakage:
@@ -1109,6 +1142,7 @@ def main():
         summary = {
             "status": "evolution_passed",
             "out_genomes": out_path,
+            "audit_only": out_path is None,
             "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 2),
             "zero_leakage_verified": bool(args.verify_zero_leakage),
             "blocked_manifest_hits": len(blocked_hits),

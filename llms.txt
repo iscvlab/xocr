@@ -1,10 +1,10 @@
 # XOCR (iscvlab/xocr)
 
-> Hybrid Document AI, PyMuPDF vector/booktabs & aligned table surgery, faux-bold & Thai PUA (`U+F700..U+F71A`)/Sara-Am normalizer, rotated/SHX CAD regime router (`v2.3.0`), adaptive single-composite canvas tiling, `<10 ms` `A1..D4` ROI sniper, Thai RapidOCR guard, and 4-tier local OCR CLI engine (`Typhoon-OCR v1.5`, `Baidu Unlimited-OCR-2`, `Tesseract`, and `EasyOCR`).
+> Hybrid Document AI, PyMuPDF vector/booktabs & aligned table surgery, 6-gate multi-page table stitching (`stitch_multipage_tables`), deterministic CAD grid-bubble axes (`extract_grid_axes`, `resolve_grid_ref`), cross-sheet callout graphs (`extract_sheet_callouts`, `build_callout_graph`), drawing revision diffs (`diff_pdf_drawings`), faux-bold & Thai PUA (`U+F700..U+F71A`)/Sara-Am normalizer, rotated/SHX CAD regime router (`v2.4.0`), adaptive single-composite canvas tiling, `<10 ms` `A1..D4` ROI sniper, Thai RapidOCR guard, and 4-tier local OCR CLI engine (`Typhoon-OCR v1.5`, `Baidu Unlimited-OCR-2`, `Tesseract`, and `EasyOCR`).
 
 ## Core Entrypoints & Documentation
 
 - [README.md](README.md): Architecture, benchmarks, one-prompt agent installer, and CLI usage.
-- [ocr_runner.py](ocr_runner.py): Standalone CLI engine (`--version`, `--self-test`, `--profile auto|nano|edge|workstation|max`, `--mode auto|pdf|vlm`, `--vlm-backend auto|typhoon-2b|typhoon-3b-qat|typhoon-3b-4bit|unlimited-ocr|sglang`, `--drawing-index`, `--sniper-query`, `--xlaya-bridge`, `--render-mode overview|crop|around_text|tile|quadrants`).
+- [ocr_runner.py](ocr_runner.py): Standalone CLI engine (`--version`, `--self-test`, `--profile auto|nano|edge|workstation|max`, `--mode auto|pdf|vlm`, `--vlm-backend auto|typhoon-2b|typhoon-3b-qat|typhoon-3b-4bit|unlimited-ocr|sglang`, `--drawing-index`, `--diff-with <OLD_PDF>`, `--no-stitch-tables`, `--sniper-query`, `--xlaya-bridge`, `--render-mode overview|crop|around_text|tile|quadrants`).
 - [skills/xocr/SKILL.md](skills/xocr/SKILL.md): Agent skill specification (`/xocr`, `/ocr`, `/unlimited-ocr`).
 - [benchmarks/TYPHOON_OCR_UPGRADE_BENCHMARK.md](benchmarks/TYPHOON_OCR_UPGRADE_BENCHMARK.md): Reproducible latency and accuracy benchmarks, including upstream PR #15 to `scb-10x/typhoon-ocr` and upstream Rust port PR #2925 to `xerj-org/xerj` (`extract/pdf.rs`).
