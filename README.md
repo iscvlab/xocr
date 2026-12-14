@@ -334,11 +334,16 @@ Copy `skills/xocr` into your agent platform's skills directory (or install the f
 
 ---
 
-## 4. License & Upstream Citations
+## 4. License & Third-Party Notices (`PyMuPDF AGPL-3.0` Disclosure)
 
-Released under the **[MIT License](./LICENSE)** by **[ISCV | Isocurve Research Lab (`@iscvlab`)](https://github.com/iscvlab)**.
+First-party `xocr` source code is released under the **[MIT License](./LICENSE)** by **[ISCV | Isocurve Research Lab (`@iscvlab`)](https://github.com/iscvlab)** and **Napat Phasundhiae (`@napattan`)**. Full third-party attributions and runtime license boundaries are documented in **[`NOTICE`](./NOTICE)**:
 
-Tier 1 and Tier 2 VLM backends interoperate with SCB 10X's open-source **[`Typhoon-OCR v1.5`](https://github.com/scb-10x/typhoon-ocr)** models (Apache-2.0 License) and Baidu's open-source **[`Unlimited-OCR` and `Unlimited-OCR 2`](https://github.com/baidu/Unlimited-OCR)** models (MIT License). If you use these VLM backends in academic work, please cite the upstream papers:
+* **Runtime PDF Engine (`PyMuPDF` / `fitz`) — `GNU AGPL-3.0` Boundary Notice**: `xocr` first-party source code is `MIT`, **but** executing Tier-0/Tier-1 PDF parsing invokes `PyMuPDF` (`import fitz`), which is dual-licensed under **`GNU AGPL-3.0`** (or a commercial Artifex license). Distributing bundled binaries or providing network/SaaS access with `PyMuPDF` linked triggers `AGPL-3.0` copyleft obligations unless a commercial Artifex license is obtained or the PDF backend is swapped to `pypdfium2`/`pypdf`.
+* **Third-Party OCR & VLM Backends**: Tier 1 and Tier 2 VLM backends interoperate with Baidu's **[`Unlimited-OCR` / `Unlimited-OCR 2`](https://github.com/baidu/Unlimited-OCR)** (**`MIT License`**) and SCB 10X's **[`Typhoon-OCR v1.5`](https://github.com/scb-10x/typhoon-ocr)** (**`Apache-2.0`**), alongside optional **`RapidOCR`**, **`EasyOCR`**, and **`pytesseract`** (**`Apache-2.0`**).
+
+### Upstream Academic Citations
+
+If you use these VLM backends in academic work, please cite the upstream papers:
 
 ```bibtex
 @article{typhoonocr15_2026,

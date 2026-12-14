@@ -1,0 +1,21 @@
+XOCR
+Copyright (c) 2026 ISCV | Isocurve Research Lab (@iscvlab) & Napat Phasundhiae (@napattan)
+
+First-Party License:
+All first-party source code, documentation, and calibrated routing genomes in
+this repository are released under the MIT License (see LICENSE).
+
+Third-Party Integrations & Dependencies:
+- Baidu Unlimited-OCR / Unlimited-OCR 2 (https://github.com/baidu/Unlimited-OCR):
+  MIT License (Copyright (c) 2026 Baidu, Inc.).
+- SCB 10X Typhoon-OCR (https://github.com/scb-10x/typhoon-ocr), RapidOCR,
+  EasyOCR, and pytesseract:
+  Apache License, Version 2.0 (Apache-2.0).
+
+Runtime PDF Engine (PyMuPDF / fitz) — GNU AGPL-3.0 Boundary Notice:
+`xocr` first-party source code is licensed under the MIT License, **but**
+executing Tier-0/Tier-1 PDF parsing invokes `PyMuPDF` (`import fitz`), which
+is dual-licensed under **GNU AGPL-3.0** (or a commercial Artifex license).
+Distributing bundled binaries or providing network/SaaS access with `PyMuPDF`
+linked triggers `AGPL-3.0` copyleft obligations unless a commercial Artifex
+license is obtained or the PDF backend is swapped to `pypdfium2` / `pypdf`.
