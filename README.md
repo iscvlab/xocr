@@ -300,7 +300,8 @@ python ocr_runner.py "path/to/rev2.pdf" --diff-with "path/to/rev1.pdf" --output 
 python ocr_runner.py "path/to/document.pdf" --output "./ocr_output" --no-stitch-tables
 python ocr_runner.py "path/to/thai_budget_table.png" --output "./ocr_output" --vlm-backend typhoon-2b
 
-# 6. Run the Reproducible Verification, Benchmark & Conformal Evolution Suites:
+# 6. Run the Deterministic Test Suite (21 tests) & Reproducible Benchmark / Conformal Evolution Suites:
+python -m pytest -q tests
 python benchmarks/run_benchmark.py
 python benchmarks/run_xocr_evolution.py --verify-zero-leakage
 python benchmarks/run_typhoon_xocr_benchmark.py
@@ -311,7 +312,7 @@ python benchmarks/run_comprehensive_thai_benchmark.py
 * `extracted_document.md`: Reading-order Markdown (`## Page N`) with **inline GitHub Flavored Markdown tables** (`| Col A | Col B |`) and optional `## Drawing Revision Diff`.
 * `extracted_text.txt`: Page-delimited plain text (`--- PAGE N ---`).
 * `table_p{page}_{table_id}.csv`: UTF-8 with BOM (`utf-8-sig`) RFC-4180 CSV tables (stitched multi-page tables overwrite `table_p{start_page}_{id}.csv` and remove superseded continuation fragment CSVs unless `--no-stitch-tables` is passed) ready for `pandas.read_csv()` or Excel.
-* `ocr_manifest.json`: Per-page audit telemetry (`regime`, `regime_confidence`, `conformal_abstain`, `char_count`, `table_count`, `table_merge_events`, `garble_ratio`, `image_area_ratio`, `exploded_glyphs_suspected`, `short_stroke_ratio`, `tiled_canvas`, `ocr_warning`, `stage0_ms`, `needs_ocr`, `needs_vision`, `engine`, `elapsed_ms`, `profile`, `sniper_rois`, `drawing_diff_summary`).
+* `ocr_manifest.json`: Top-level run summary (`version`, `profile`, `total_pdf_pages`, `pages_processed`, `total_chars`, `tables_extracted`, `table_merge_events`, `low_text_or_ocr_pages`, `elapsed_ms`, plus optional `spatial_index_path`, `rendered_views`, `sniper_rois`, `drawing_diff_summary`) and per-page `pages[]` telemetry (`page`, `regime`, `regime_confidence`, `conformal_abstain`, `char_count`, `table_count`, `garble_ratio`, `image_count`, `image_area_ratio`, `unexplained_canvas_ratio`, `exploded_glyphs_suspected`, `short_stroke_ratio`, `stage0_ms`, `needs_ocr`, `needs_vision`, `engine`, plus optional `ocr_warning`, `tiled_canvas`).
 * `spatial_index.json` *(`--drawing-index`)*: Canonical `A1..D4` grid cell summaries, `grid_axes`, `primary_sheet_id`, `callouts`, `revision_deltas`, `callout_graph`, `grid_ref`-tagged callouts/tables, and titleblock/legend hints.
 * `drawing_diff.json` *(`--diff-with`)*: Sheet-matched revision diff report (`atom_diffs`, `callout_diffs`, `revision_diffs`, `table_cell_diffs` with `numeric_delta`, and `72 DPI` `4x4` `changed_tiles`).
 * `view_p{page}_*.png` *(`--render-mode`)*: Adaptive multi-scale drawing renders (`<= 4.5 MiB`) built via single-composite caching on heavy composite sheets.
@@ -323,7 +324,7 @@ python benchmarks/run_comprehensive_thai_benchmark.py
 > Clone https://github.com/iscvlab/xocr and copy skills/xocr into my active agent skills directory (~/.gemini/config/skills/xocr, ~/.claude/skills/xocr, ~/.codex/skills/xocr, ~/.agents/skills/xocr, or my local ~/.*/skills/xocr root), then verify SKILL.md and ocr_runner.py are ready.
 > ```
 
-Copy `skills/xocr` into your agent platform's skills directory (or install the full 15-skill **[`iscvlab/xboost`](https://github.com/iscvlab/xboost)** `v3.5.0` suite):
+Copy `skills/xocr` into your agent platform's skills directory (or install the full 16-skill **[`iscvlab/xboost`](https://github.com/iscvlab/xboost)** suite):
 
 | Agent Class / Host | Target Skill Directory | Activation Command | Verification Status |
 |:---|:---|:---|:---|

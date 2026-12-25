@@ -36,7 +36,6 @@ import io
 import json
 import math
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -51,9 +50,6 @@ __version__ = "2.4.0"
 
 sys.dont_write_bytecode = True
 warnings.filterwarnings("ignore", category=UserWarning)
-
-if sys.stdout and hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
 
 XOCR_PROFILES = ("auto", "nano", "edge", "workstation", "max")
 XOCR_REGIMES = (
@@ -3048,6 +3044,9 @@ def tile_and_stitch_canvas(
     prof = resolve_hardware_profile(profile)
     owns_doc = not isinstance(doc, fitz.Document)
     doc_obj = fitz.open(str(doc)) if owns_doc else doc
+    owns_tile_dir = False
+    tile_dir = None
+    succeeded = False
     try:
         if page_idx < 0 or page_idx >= len(doc_obj):
             raise ValueError(f"page_idx {page_idx} out of range (0..{len(doc_obj) - 1}).")
@@ -3115,11 +3114,11 @@ def tile_and_stitch_canvas(
         )
         comp_w, comp_h = composite_img.size
 
-        tile_dir = (
-            os.path.join(cache_dir, "tiles")
-            if cache_dir
-            else tempfile.mkdtemp(prefix="xocr_tiles_")
-        )
+        if cache_dir:
+            tile_dir = os.path.join(cache_dir, "tiles")
+        else:
+            tile_dir = tempfile.mkdtemp(prefix="xocr_tiles_")
+            owns_tile_dir = True
         os.makedirs(tile_dir, exist_ok=True)
 
         cb_w = cb_x1 - cb_x0
@@ -3191,6 +3190,11 @@ def tile_and_stitch_canvas(
                 "ocr_warnings": [],
             }
         )
+        will_clean_tiles = bool(owns_tile_dir and tile_dir and ocr_tile_fn is not None)
+        if will_clean_tiles:
+            for t_rec in tiles_out:
+                t_rec["png_path"] = None
+        succeeded = True
         return {
             "page": page_num,
             "canvas_bbox": [round(cb_x0, 4), round(cb_y0, 4), round(cb_x1, 4), round(cb_y1, 4)],
@@ -3199,7 +3203,8 @@ def tile_and_stitch_canvas(
             "rows": rows,
             "composite_cached": composite_used_cache,
             "composite_dpi": composite_dpi,
-            "tile_dir": tile_dir,
+            "tile_dir": None if will_clean_tiles else tile_dir,
+            "tiles_cleaned": will_clean_tiles,
             "tiles": tiles_out,
             "stitched_text": stitched["stitched_text"],
             "tables": stitched["tables"],
@@ -3208,6 +3213,8 @@ def tile_and_stitch_canvas(
             "ocr_warnings": stitched["ocr_warnings"],
         }
     finally:
+        if owns_tile_dir and tile_dir and (ocr_tile_fn is not None or not succeeded):
+            shutil.rmtree(tile_dir, ignore_errors=True)
         if owns_doc:
             doc_obj.close()
 
@@ -3267,35 +3274,122 @@ def _merge_tile_blocks_into_spatial_page(spatial_page, tile_blocks):
                 samples.append(txt[:100])
 
 
-_XLAYA_BRIDGE_CACHE = {"checked": False, "fn": None}
+_LEXICAL_STOPWORDS = frozenset(
+    {
+        "the", "and", "for", "that", "this", "with", "from", "are", "was", "were",
+        "have", "has", "had", "not", "but", "what", "which", "when", "where", "who",
+        "how", "why", "can", "will", "into", "about", "than", "then", "them", "they",
+        "their", "there", "here", "does", "did", "its", "any", "all", "only", "also",
+    }
+)
+_LEXICAL_LATIN_RE = re.compile(r"[a-z0-9]+")
+_LEXICAL_CAMEL_RE = re.compile(r"\b[A-Za-z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*\b")
+_LEXICAL_CAMEL_S1_RE = re.compile(r"([A-Z]+)([A-Z][a-z])")
+_LEXICAL_CAMEL_S2_RE = re.compile(r"([a-z0-9])([A-Z])")
+_LEXICAL_THAI_RE = re.compile(r"[\u0E00-\u0E7F]+")
+_LEXICAL_CJK_RE = re.compile(r"[\u3040-\u30FF\u4E00-\u9FFF]+")
+_LEXICAL_ANCHOR_PATS = (
+    re.compile(r"`([^`\n]{2,80})`"),
+    re.compile(r"(?:^|(?<=\s))(--[a-zA-Z0-9][a-zA-Z0-9_-]*)"),
+    re.compile(
+        r"\b(?:[a-zA-Z0-9]+_[a-zA-Z0-9_]+|[a-z]+(?:[A-Z][a-z0-9]+)+|"
+        r"[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+|v?\d+\.\d+(?:\.\d+)?|"
+        r"[A-Za-z]+-[A-Za-z0-9.-]+)\b"
+    ),
+)
+
+
+def _inline_lexical_tokens(text):
+    """Extract normalized Latin, CamelCase, Thai 3-gram, and CJK 2-gram tokens."""
+    low = (text or "").lower()
+    tokens = [w for w in _LEXICAL_LATIN_RE.findall(low) if len(w) >= 2 and w not in _LEXICAL_STOPWORDS]
+    for cam in _LEXICAL_CAMEL_RE.findall(text or ""):
+        s1 = _LEXICAL_CAMEL_S1_RE.sub(r"\1 \2", cam)
+        s2 = _LEXICAL_CAMEL_S2_RE.sub(r"\1 \2", s1)
+        cam_low = cam.lower()
+        for pt in s2.split():
+            pl = pt.lower()
+            if len(pl) >= 2 and pl not in _LEXICAL_STOPWORDS and pl != cam_low:
+                tokens.append(pl)
+    if text and not text.isascii():
+        for run in _LEXICAL_THAI_RE.findall(text):
+            if len(run) < 3:
+                tokens.append(run)
+            else:
+                tokens.extend(run[i:i + 3] for i in range(len(run) - 2))
+        for cjk in _LEXICAL_CJK_RE.findall(text):
+            if len(cjk) == 1:
+                tokens.append(cjk)
+            else:
+                tokens.extend(cjk[i:i + 2] for i in range(len(cjk) - 1))
+    return tokens
+
+
+def _compute_xlaya_lexical_scores(chunks, query_text):
+    """Inlined calibrated [0.0, 1.0] BM25 + technical-anchor lexical scorer (zero laya_triage import)."""
+    if not chunks or not (query_text or "").strip():
+        return [0.0] * len(chunks)
+    q_unique = list(dict.fromkeys(_inline_lexical_tokens(query_text)))
+    q_anchors = []
+    seen_a = set()
+    for pat in _LEXICAL_ANCHOR_PATS:
+        for m in pat.finditer(query_text):
+            val = (m.group(1) if m.lastindex else m.group(0)).strip().lower()
+            if len(val) >= 2 and val not in seen_a:
+                seen_a.add(val)
+                q_anchors.append(val)
+    if not q_unique and not q_anchors:
+        return [0.0] * len(chunks)
+
+    n_docs = len(chunks)
+    doc_counters = []
+    doc_lengths = []
+    df = Counter()
+    for ch in chunks:
+        toks = _inline_lexical_tokens(ch.get("text", ""))
+        cnt = Counter(toks)
+        doc_counters.append(cnt)
+        doc_lengths.append(max(1, len(toks)))
+        for qt in q_unique:
+            if qt in cnt:
+                df[qt] += 1
+
+    avgdl = sum(doc_lengths) / max(1, n_docs)
+    k1 = 1.5
+    b = 0.75
+    idfs = {qt: math.log(1.0 + (n_docs - df[qt] + 0.5) / (df[qt] + 0.5)) for qt in q_unique}
+    theoretical_max = sum(idfs[qt] * (k1 + 1.0) for qt in q_unique)
+
+    raw_bm25 = []
+    anchor_ratios = []
+    for ch, cnt, dl in zip(chunks, doc_counters, doc_lengths):
+        score = 0.0
+        for qt in q_unique:
+            tf = cnt.get(qt, 0)
+            if tf > 0:
+                denom = tf + k1 * (1.0 - b + b * (dl / avgdl))
+                score += idfs[qt] * ((tf * (k1 + 1.0)) / denom)
+        raw_bm25.append(score)
+        if q_anchors:
+            ch_low = (ch.get("text", "") or "").lower()
+            hits = sum(1 for a in q_anchors if a in ch_low)
+            anchor_ratios.append(hits / float(len(q_anchors)))
+        else:
+            anchor_ratios.append(0.0)
+
+    max_observed = max(raw_bm25) if raw_bm25 else 0.0
+    norm_denom = max(max_observed, theoretical_max * 0.40, 1e-6)
+    out_scores = []
+    for bm, ar in zip(raw_bm25, anchor_ratios):
+        bm_norm = min(1.0, bm / norm_denom) if theoretical_max > 0 else 0.0
+        blended = min(1.0, 0.72 * bm_norm + 0.28 * ar) if q_anchors else bm_norm
+        out_scores.append(round(blended, 4))
+    return out_scores
 
 
 def _load_xlaya_lexical_fn():
-    """Dynamically locate xlaya's compute_lexical_scores without hardcoding user paths."""
-    if _XLAYA_BRIDGE_CACHE["checked"]:
-        return _XLAYA_BRIDGE_CACHE["fn"]
-    _XLAYA_BRIDGE_CACHE["checked"] = True
-    try:
-        laya_path = (
-            Path.home()
-            / ".gemini"
-            / "config"
-            / "skills"
-            / "xlaya"
-            / "scripts"
-            / "laya_triage.py"
-        )
-        if laya_path.is_file():
-            spec = importlib.util.spec_from_file_location("_xocr_xlaya_bridge", str(laya_path))
-            if spec and spec.loader:
-                mod = importlib.util.module_from_spec(spec)
-                spec.loader.exec_module(mod)
-                fn = getattr(mod, "compute_lexical_scores", None)
-                if callable(fn):
-                    _XLAYA_BRIDGE_CACHE["fn"] = fn
-    except Exception:  # nosec B110
-        _XLAYA_BRIDGE_CACHE["fn"] = None
-    return _XLAYA_BRIDGE_CACHE["fn"]
+    """Return inlined BM25 + anchor lexical scorer without importing laya_triage.py."""
+    return _compute_xlaya_lexical_scores
 
 
 def _tokenize_sniper_text(text):
@@ -3317,7 +3411,7 @@ def _tokenize_sniper_text(text):
     for run in re.findall(r"[\u0e00-\u0e7f]+", norm):
         if len(run) >= 3:
             for i in range(len(run) - 2):
-                tokens.append(run[i : i + 3])
+                tokens.append(run[i:i + 3])
         elif len(run) == 2:
             tokens.append(run)
 
@@ -4870,6 +4964,9 @@ def _read_text_file(path):
     return ""
 
 
+_VLM_SUBPROCESS_TIMEOUT_SEC = 180
+
+
 def run_vlm_engine(
     target_path, output_dir, image_paths=None, vlm_backend="auto", profile="auto"
 ):
@@ -4960,9 +5057,26 @@ def run_vlm_engine(
             "--output_dir",
             output_dir,
         ]
-        proc = subprocess.run(
-            cmd, capture_output=True, text=True, check=False
-        )
+        try:
+            proc = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=int(_VLM_SUBPROCESS_TIMEOUT_SEC),
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return {
+                "vlm_executed": False,
+                "engine": "sglang_timeout",
+                "vlm_texts": {},
+                "reason": (
+                    f"SGLang VLM subprocess timed out after "
+                    f"{int(_VLM_SUBPROCESS_TIMEOUT_SEC)}s."
+                ),
+            }
         if proc.returncode == 0:
             vlm_texts = {
                 img_p: _read_text_file(md_p)
@@ -6540,23 +6654,39 @@ def extract_pdf(
             doc.close()
 
     if not has_fitz_tables:
-        try:
-            import pdfplumber
+        pdfplumber_pages = []
+        for page_idx in selected_indices:
+            rec = page_records[page_idx]
+            if rec.get("regime") != "DIGITAL_TEXT_TABLE" or int(rec.get("char_count", 0)) < 20:
+                continue
+            d_cnt = int(stage0_ctx[page_idx]["drawing_stats"].get("vector_drawing_count", 0))
+            p_txt = rec.get("text") or ""
+            has_table_cue = (
+                d_cnt >= 2
+                or "\t" in p_txt
+                or bool(re.search(r"(?:\S[ \t]{2,}\S|\|)", p_txt))
+                or len(re.findall(r"(?m)^.*\d+.*[ \t]+\d+.*$", p_txt)) >= 2
+            )
+            if has_table_cue:
+                pdfplumber_pages.append(page_idx)
+        if pdfplumber_pages:
+            try:
+                import pdfplumber
 
-            with pdfplumber.open(pdf_path) as pdf:
-                for page_idx in selected_indices:
-                    page_num = page_idx + 1
-                    raw_tabs = pdf.pages[page_idx].extract_tables() or []
-                    cleaned_tabs = [
-                        rows
-                        for rows in (clean_table_rows(rt) for rt in raw_tabs)
-                        if rows
-                    ]
-                    tables_extracted += _save_page_tables(
-                        output_dir, page_num, page_records[page_idx], cleaned_tabs
-                    )
-        except ImportError:
-            pass
+                with pdfplumber.open(pdf_path) as pdf:
+                    for page_idx in pdfplumber_pages:
+                        page_num = page_idx + 1
+                        raw_tabs = pdf.pages[page_idx].extract_tables() or []
+                        cleaned_tabs = [
+                            rows
+                            for rows in (clean_table_rows(rt) for rt in raw_tabs)
+                            if rows
+                        ]
+                        tables_extracted += _save_page_tables(
+                            output_dir, page_num, page_records[page_idx], cleaned_tabs
+                        )
+            except ImportError:
+                pass
 
     if pages_needing_ocr and mode in ("auto", "vlm") and can_run_ocr:
         whole_map = {}
@@ -7210,6 +7340,8 @@ def run_self_test(profile="nano", genomes_file=None):
 
 
 def main():
+    if sys.stdout and hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(
         description="XOCR v2.4.0 — 5-Profile PDF, CAD Drawing & Table AI Engine"
     )
