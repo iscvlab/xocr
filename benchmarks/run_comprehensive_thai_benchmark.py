@@ -32,8 +32,14 @@ if sys.stdout and hasattr(sys.stdout, "reconfigure"):
 BENCH_DIR = os.path.dirname(os.path.abspath(__file__))
 XOCR_ROOT = os.path.dirname(BENCH_DIR)
 WORKSPACE_PARENT = os.path.dirname(XOCR_ROOT)
-THESIS_SUPPORT = os.path.join(WORKSPACE_PARENT, "thesis-support")
-THESIS_WS = os.path.join(WORKSPACE_PARENT, "Thesis-workspace")
+THESIS_SUPPORT = os.environ.get(
+    "XOCR_BENCH_SUPPORT_DIR",
+    os.path.join(BENCH_DIR, "fixtures", "support"),
+)
+THESIS_WS = os.environ.get(
+    "XOCR_BENCH_DIR",
+    os.path.join(BENCH_DIR, "fixtures"),
+)
 
 if XOCR_ROOT not in sys.path:
     sys.path.insert(0, XOCR_ROOT)
