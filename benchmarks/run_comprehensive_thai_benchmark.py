@@ -32,13 +32,25 @@ if sys.stdout and hasattr(sys.stdout, "reconfigure"):
 BENCH_DIR = os.path.dirname(os.path.abspath(__file__))
 XOCR_ROOT = os.path.dirname(BENCH_DIR)
 WORKSPACE_PARENT = os.path.dirname(XOCR_ROOT)
-THESIS_SUPPORT = os.environ.get(
-    "XOCR_BENCH_SUPPORT_DIR",
-    os.path.join(BENCH_DIR, "fixtures", "support"),
+if BENCH_DIR not in sys.path:
+    sys.path.insert(0, BENCH_DIR)
+from stage3b_drive_stage import assert_outside_repo  # noqa: E402
+
+THESIS_WS = str(
+    assert_outside_repo(
+        os.environ.get("XOCR_BENCH_DIR", os.path.join(tempfile.gettempdir(), "xocr_bench_cache")),
+        XOCR_ROOT,
+        label="XOCR_BENCH_DIR",
+        create=False,
+    )
 )
-THESIS_WS = os.environ.get(
-    "XOCR_BENCH_DIR",
-    os.path.join(BENCH_DIR, "fixtures"),
+THESIS_SUPPORT = str(
+    assert_outside_repo(
+        os.environ.get("XOCR_BENCH_SUPPORT_DIR", os.path.join(THESIS_WS, "support")),
+        XOCR_ROOT,
+        label="XOCR_BENCH_SUPPORT_DIR",
+        create=False,
+    )
 )
 
 if XOCR_ROOT not in sys.path:
@@ -157,10 +169,11 @@ def fetch_and_cache_thaiocrbench_samples() -> list:
       - Table parsing (4 samples: #1350 Legal, #2245 Government, #2248 Legal, #2261 Medical 4032x3024 Camera Photo)
       - Document parsing (3 samples: #457 Education, #467 Lifestyle, #2249 Insurance)
       - Handwritten content extraction (2 samples: #1355 Retail Receipt, #1367 Handwritten Note)
-    Caches images & ground truth locally in benchmarks/cache_thaiocrbench/.
+    Caches images & ground truth locally in XOCR_BENCH_DIR/cache_thaiocrbench/.
     """
-    cache_dir = Path(BENCH_DIR) / "cache_thaiocrbench"
-    cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_dir = assert_outside_repo(
+        Path(THESIS_WS) / "cache_thaiocrbench", XOCR_ROOT, label="cache_thaiocrbench", create=True
+    )
     manifest_path = cache_dir / "samples_manifest.json"
 
     if manifest_path.exists():
@@ -182,7 +195,8 @@ def fetch_and_cache_thaiocrbench_samples() -> list:
             f"https://datasets-server.huggingface.co/rows?"
             f"dataset=typhoon-ai%2FThaiOCRBench&config=default&split=test&offset={offset}&length={length}"
         )
-        resp = json.loads(urllib.request.urlopen(url, timeout=30).read().decode("utf-8"))
+        raw_resp = urllib.request.urlopen(url, timeout=30).read().decode("utf-8")  # nosec B310
+        resp = json.loads(raw_resp)
         for r in resp.get("rows", []):
             r_idx = r["row_idx"]
             if r_idx in wanted_indices:
@@ -191,7 +205,7 @@ def fetch_and_cache_thaiocrbench_samples() -> list:
                 img_url = row["image"]["src"]
                 img_path = cache_dir / f"{r_idx}_{sample_id}.png"
                 if not img_path.exists():
-                    img_bytes = urllib.request.urlopen(img_url, timeout=30).read()
+                    img_bytes = urllib.request.urlopen(img_url, timeout=30).read()  # nosec B310
                     pil_img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
                     pil_img.save(img_path, format="PNG")
                 else:
@@ -487,8 +501,9 @@ def run_suite_d_multipage_pdfs() -> dict:
         "via xocr x typhoon-ocr1.5-2b..."
     )
     flush_gpu()
-    d2_out_dir = os.path.join(BENCH_DIR, "out_d2_nongkhaem_9p")
-    os.makedirs(d2_out_dir, exist_ok=True)
+    d2_out_dir = str(
+        assert_outside_repo(os.path.join(THESIS_WS, "out_d2_nongkhaem_9p"), XOCR_ROOT, label="d2_out_dir", create=True)
+    )
     d2_2b_res = ocr_runner.extract_pdf(
         pdf_d2, d2_out_dir, mode="auto", pages_arg="1-9", vlm_backend="typhoon-2b"
     )
@@ -524,8 +539,9 @@ def run_suite_d_multipage_pdfs() -> dict:
         "(--mode auto, pages 1-40)..."
     )
     flush_gpu()
-    d4_out_dir = os.path.join(BENCH_DIR, "out_d4_bma_env_40p")
-    os.makedirs(d4_out_dir, exist_ok=True)
+    d4_out_dir = str(
+        assert_outside_repo(os.path.join(THESIS_WS, "out_d4_bma_env_40p"), XOCR_ROOT, label="d4_out_dir", create=True)
+    )
     d4_hybrid = ocr_runner.extract_pdf(
         pdf_d4, d4_out_dir, mode="auto", pages_arg="1-40", vlm_backend="typhoon-2b"
     )
@@ -545,6 +561,7 @@ def run_suite_d_multipage_pdfs() -> dict:
                 "mean_ms_per_page": round(d1_easy_ms / 4.0, 1),
             },
             "xocr_typhoon_15_2b_bf16_4p": {
+                "backend": d1_2b_res.get("backend", "auto"),
                 "pages_processed": d1_2b_res["pages_processed"],
                 "vlm_routed_pages": d1_2b_res["low_text_pages"],
                 "total_chars": d1_2b_res["total_chars"],
@@ -553,6 +570,7 @@ def run_suite_d_multipage_pdfs() -> dict:
                 "mean_ms_per_page": round(d1_2b_res["elapsed_ms"] / 4.0, 1),
             },
             "xocr_typhoon_15_3b_qat_bf16_4p": {
+                "backend": d1_3b_res.get("backend", "auto"),
                 "pages_processed": d1_3b_res["pages_processed"],
                 "vlm_routed_pages": d1_3b_res["low_text_pages"],
                 "total_chars": d1_3b_res["total_chars"],
@@ -562,6 +580,7 @@ def run_suite_d_multipage_pdfs() -> dict:
             },
         },
         "d2_nongkhaem_highlighted_contracts_9p_scanned": {
+            "backend": d2_2b_res.get("backend", "auto"),
             "pages_processed": d2_2b_res["pages_processed"],
             "vlm_routed_pages": d2_2b_res["low_text_pages"],
             "total_chars": d2_2b_res["total_chars"],
@@ -572,6 +591,7 @@ def run_suite_d_multipage_pdfs() -> dict:
         },
         "d3_dnp_conservation_report_full_9p_mixed": {
             "xocr_hybrid_auto_9p": {
+                "backend": d3_hybrid.get("backend", "auto"),
                 "pages_processed": d3_hybrid["pages_processed"],
                 "vlm_routed_pages": d3_hybrid["low_text_pages"],
                 "total_chars": d3_hybrid["total_chars"],
@@ -580,6 +600,7 @@ def run_suite_d_multipage_pdfs() -> dict:
                 "mean_ms_per_page": round(d3_hybrid["elapsed_ms"] / 9.0, 1),
             },
             "vanilla_blind_vlm_all_9p": {
+                "backend": d3_blind_vlm.get("backend", "auto"),
                 "pages_processed": d3_blind_vlm["pages_processed"],
                 "vlm_routed_pages": d3_blind_vlm["low_text_pages"],
                 "total_chars": d3_blind_vlm["total_chars"],
@@ -592,6 +613,7 @@ def run_suite_d_multipage_pdfs() -> dict:
         },
         "d4_bma_environment_plan_full_40p_mixed": {
             "xocr_hybrid_auto_40p": {
+                "backend": d4_hybrid.get("backend", "auto"),
                 "pages_processed": d4_hybrid["pages_processed"],
                 "vlm_routed_pages": d4_hybrid["low_text_pages"],
                 "total_chars": d4_hybrid["total_chars"],
@@ -616,7 +638,8 @@ def run_suite_d_multipage_pdfs() -> dict:
 
 def main():
     t0 = time.perf_counter()
-    out_json = os.path.join(BENCH_DIR, "comprehensive_thai_benchmark_results.json")
+    out_root = assert_outside_repo(THESIS_WS, XOCR_ROOT, label="XOCR_BENCH_DIR", create=True)
+    out_json = os.path.join(str(out_root), "comprehensive_thai_benchmark_results.json")
 
     gpu_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
     total_vram_mb = (

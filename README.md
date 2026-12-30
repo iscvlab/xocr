@@ -1,7 +1,7 @@
 # XOCR (`/xocr`) - High-Speed Hybrid Document AI, Spatial CAD Drawing Router, Table Surgery & Local VLM Engine
 
-[![Version](https://img.shields.io/badge/Release-v2.4.0-121417?style=flat-square)](https://github.com/iscvlab/xocr)
-[![License: MIT](https://img.shields.io/badge/License-MIT-059669?style=flat-square)](./LICENSE)
+[![Version](https://img.shields.io/badge/Release-v3.0.0-121417?style=flat-square)](https://github.com/iscvlab/xocr)
+[![License: AGPL-3.0-or-later | Commercial](https://img.shields.io/badge/License-AGPL--3.0--or--later%20%7C%20Commercial-059669?style=flat-square)](./LICENSE)
 [![Speed](https://img.shields.io/badge/Vector%20Speed-~97%20ms%2Fpage-D97706?style=flat-square)](#2-empirical-3-axis-benchmarks)
 [![Thai VLM](https://img.shields.io/badge/Thai%20VLM-scb10x%2Ftyphoon--ocr1.5--2b%20%26%203b--qat-059669?style=flat-square)](https://huggingface.co/typhoon-ai/typhoon-ocr1.5-2b)
 [![Upstream PR](https://img.shields.io/badge/Upstream%20PR-scb--10x%2Ftyphoon--ocr%20%2315-7C3AED?style=flat-square)](https://github.com/scb-10x/typhoon-ocr/pull/15)
@@ -13,12 +13,13 @@
 
 ---
 
-## ⚡ TL;DR - Performance, Calibration & Drawing Intelligence (`v2.4.0`)
+## ⚡ TL;DR - Performance, Apache Backend, Calibration & Drawing Intelligence (`v3.0.0`)
 
-* **5 Hardware Profiles & CPU-Safe Guarantee (`--profile nano|edge|workstation|max|auto`)**: Strictly avoids importing `torch` under `nano` and `edge` (`"torch" not in sys.modules`), running zero-dependency PyMuPDF + Pillow extraction on laptops/CI while unlocking CUDA VLMs lazily on `workstation`/`max`.
+* **Pluggable Commercial-Clean Apache PDFium Backend (`--backend auto|apache|pymupdf`) & Dual-License (`v3.0.0`)**: Runs on C++ **`pypdfium2` (`Apache-2.0/BSD-3`) + pure-Python `apache_tables.py` + optional `pdfminer.six` (`MIT`) / `pypdf` (`BSD-3`)** (`engine = "apache_pdfium_vector"`) with full `/Rotate` + `/CropBox` affine transforms, `FPDFText_GetMatrix` callout vectors, faux-bold span granularity, `.SHX` compound path preservation, `O(N_imgs)` zero-bitmap Stage 0 probing, and `_PDFIUM_LOCK` thread safety. Achieves **`1.0000` (`100.00%`) parity** across all 6 Open AEC/CAD categories (`6.44 ms/p` Stage 0, **`310.0 ms` vs `400.2 ms` = `0.775×` faster than `PyMuPDF`** on 40p born-digital PDFs). `--backend auto` prefers Apache PDFium and emits an explicit `backend_fallback_warning` in `ocr_manifest.json` if falling back to `PyMuPDF`; `--backend apache` fails closed with zero `fitz` imports (`"fitz" not in sys.modules`).
+* **5 Hardware Profiles & CPU-Safe Guarantee (`--profile nano|edge|workstation|max|auto`)**: Strictly avoids importing `torch` under `nano` and `edge` (`"torch" not in sys.modules`), running zero-PyTorch Apache PDFium / PyMuPDF + Pillow extraction on laptops/CI while unlocking CUDA VLMs lazily on `workstation`/`max`.
 * **Stage 0 Zero-Hang Multi-Layer Probing (`< 50 ms`) & `.SHX` CAD Detector**: Queries `page.get_images(full=False)` and single-pass `TextPage`, bypassing `get_image_info()` / `get_image_rects()` on heavy composite sheets, while flagging exploded `.SHX` stroke-font CAD sheets (`short_stroke_ratio >= 0.45`, `drawings >= 400`, `< 35` chars) with `exploded_glyphs_suspected=True`.
 * **4-Regime 8D Simplex + Platt + Split-Conformal Router (`resources/xocr_genomes.json`)**: Classifies pages into `DIGITAL_TEXT_TABLE`, `VECTOR_CAD_DRAWING`, `RASTER_DRAWING_OR_MAP`, and `HYBRID_COMPOSITE_DRAWING` (`test accuracy = 100.0%`, `macro_f1 = 1.0`, `ece = 0.0350`, `conformal_coverage = 95.0%`, `conformal_q_hat = 0.2046` across `54` external + `72` synthetic docs, non-clobbering zero-leakage verified via [`benchmarks/run_xocr_evolution.py`](./benchmarks/run_xocr_evolution.py)).
-* **Deterministic CAD Grid-Bubble Axes, Cross-Sheet Callout Graph & Drawing Diff (`v2.4.0`)**: `extract_grid_axes` & `resolve_grid_ref` parse perimeter circular/octagonal bubbles (`2.1 < 10`, `Z < AA`, top-down/bottom-up Y, dual `secondary_axes`, keynote/bisector rejection, bracketed `None` outside grid bounds); `extract_sheet_callouts` & `build_callout_graph` build cross-sheet edge graphs (`sheets`, `edges`, `dangling_targets`); and `diff_pdf_drawings` (`--diff-with <OLD_PDF>`) matches sheets by `primary_sheet_id`, tolerance-matches vector atoms (`<= 0.015` norm / `<= 2.0 pt` jitter = `0` diff), diffs numeric schedule cells (`numeric_delta`), and flags `72 DPI` `4x4` tile `MAD > 0.012`.
+* **Deterministic CAD Grid-Bubble Axes, Cross-Sheet Callout Graph & Drawing Diff (`v2.4.0+`)**: `extract_grid_axes` & `resolve_grid_ref` parse perimeter circular/octagonal bubbles (`2.1 < 10`, `Z < AA`, top-down/bottom-up Y, dual `secondary_axes`, keynote/bisector rejection, bracketed `None` outside grid bounds); `extract_sheet_callouts` & `build_callout_graph` build cross-sheet edge graphs (`sheets`, `edges`, `dangling_targets`); and `diff_pdf_drawings` (`--diff-with <OLD_PDF>`) matches sheets by `primary_sheet_id`, tolerance-matches vector atoms (`<= 0.015` norm / `<= 2.0 pt` jitter = `0` diff), diffs numeric schedule cells (`numeric_delta`), and flags `72 DPI` `4x4` tile `MAD > 0.012`.
 * **6-Gate Multi-Page Table Continuation Stitching (`stitch_multipage_tables`)**: Recovers cross-page tables (`p -> p+1 -> p+2`) across consecutive seams with blank-column pruning recovery (`extract_tables_from_page(..., return_meta=True)`), X-IoU `>= 0.80` / center drift `<= 0.025`, repeated-header vs distinct-header `A_neg` shields, terminal-total shields, bridge carry-row stripping (`Carried Forward`/`Brought Forward`/`Subtotal`/`ยอดยกไป`/`ยอดยกมา`), disk CSV reconciliation, and `--no-stitch-tables` opt-out.
 * **Faux-Bold De-Ghosting, Orientation-Aware Callouts & Adaptive `<10 ms` `A1..D4` Sniper**: `_extract_text_and_dict_fast` strips micro-shifted/duplicate faux-bold spans (`GG::ParkingParking` → `G : Parking`), `_extract_clean_text_atoms` orders `90°`/`270°`/`45°` callouts, `tile_and_stitch_canvas` renders one cached composite for large raster sheets, `ocr_image_local` skips Latin-only `RapidOCR` on Thai pages when Tesseract `tha` is absent, and `--sniper-query` / `--xlaya-bridge` (`rank_spatial_rois`, `+2.5` grid/callout boost) pinpoints top `A1..D4` ROIs in `<10 ms`.
 
@@ -35,7 +36,7 @@
 
 ---
 
-## 1. Architecture & Pluggable Language VLM Ecosystem (`v2.4.0`)
+## 1. Architecture, Pluggable PDF Backends & Language VLM Ecosystem (`v3.0.0`)
 
 ### A. How `XOCR` Pairs with Language-Specific VLM Backends
 
@@ -43,8 +44,12 @@
 %%{init: {'theme': 'neutral'}}%%
 flowchart LR
     subgraph Canvas [" "]
-        In["Input: PDF or Image"] --> Router{"XOCR Smart Page Router"}
-        Router -->|"Digital Vector Page"| Fast["Tier 1: C++ PyMuPDF + Booktabs (19-97 ms/page)"]
+        In["Input: PDF or Image"] --> Backend{"PDF Backend (--backend auto|apache|pymupdf)"}
+        Backend -->|"auto / apache (default)"| AP["Apache PDFium (pypdfium2 + apache_tables.py)"]
+        Backend -.->|"pymupdf (optional AGPL-3.0)"| PM["PyMuPDF (fitz + native find_tables)"]
+        AP --> Router{"XOCR 4-Regime Conformal Router"}
+        PM --> Router
+        Router -->|"Digital Vector Page"| Fast["Tier 1: C++ Vector + Booktabs + Aligned Tables"]
         Router -->|"Scanned or Image Page"| Hub{"Pluggable Language VLM Hub"}
 
         subgraph Profiles ["Language Profiles & VLM Backends"]
@@ -61,14 +66,15 @@ flowchart LR
         Hub -.-> ZH
         Hub -.-> EU
 
-        Fast --> Surgery["Table & Glyph Surgery (booktabs + HTML rowspan/colspan)"]
+        Fast --> Surgery["Table & Glyph Surgery (booktabs + 6-Gate Stitch + CSV)"]
         TH --> Surgery
         EN --> Surgery
-        Surgery --> Out["Outputs: .md + .csv + .json"]
+        Surgery --> Out["Outputs: .md + .csv + .json + spatial_index.json"]
     end
     classDef default fill:#ffffff,stroke:#475569,color:#0f172a,stroke-width:1px
     style Canvas fill:#ffffff,stroke:#cbd5e1,stroke-width:1.5px,color:#0f172a
     style Profiles fill:#f8fafc,stroke:#94a3b8,color:#0f172a
+    style PM fill:#ffffff,stroke:#94a3b8,stroke-dasharray: 5 5,color:#475569
     style JP fill:#ffffff,stroke:#94a3b8,stroke-dasharray: 5 5,color:#64748b
     style ZH fill:#ffffff,stroke:#94a3b8,stroke-dasharray: 5 5,color:#64748b
     style EU fill:#ffffff,stroke:#94a3b8,stroke-dasharray: 5 5,color:#64748b
@@ -259,11 +265,48 @@ When processing multi-decade scanned English/Chinese archives or 100-300 page ma
 
 ---
 
+### Axis 4: Open AEC/EIA, `OmniDocBench` & `ThaiOCRBench` Cross-Lingual Benchmark (`v3.0.0`, Local `0 CU` + Colab `O1`)
+
+XOCR `v3.0.0` introduces a fully reproducible, license-manifested open benchmark harness routed strictly outside the git repository (`XOCR_BENCH_DIR`), evaluated locally on **`RTX 5060 Ti 16 GB VRAM` (`0 CU`, `478 / 478` sequential VLM inferences with `0` errors + `33`-item Open AEC `apache` vs `pymupdf` suite, verified `32.0 MB` post-unload residual)**:
+
+#### A. Headline Local `0 CU` Comparison (`Open AEC 39p` · `OmniDocBench N=100` · `ThaiOCRBench N=100`)
+
+| Engine / Model | License / Mode | Peak VRAM ↓ | Open AEC (`39p` / `33`-item) ↑ | `OmniDocBench N=100` (EN/ZH) ↑ | `ThaiOCRBench N=100` (TH/EN) ↑ | Mean Latency (`ms/page`) ↓ |
+|:---|:---|---:|---:|---:|---:|---:|
+| **`XOCR v3.0 --backend apache`** | `AGPL-3.0` / Dual (`0` `fitz`) | **`0 MB`** (CPU) | **`100.00%`** (`1.0000` × 6 cats) ✨ | *Born-digital / CAD vector* | *Born-digital / CAD vector* | **`6.44 ms`** Stage 0 · **`7.75 ms`** (`40p`) ✨ |
+| **`XOCR v3.0 --backend pymupdf`** | `AGPL-3.0` (`PyMuPDF`) | `0 MB` (CPU) | **`100.00%`** (`1.0000` × 6 cats) | *Born-digital / CAD vector* | *Born-digital / CAD vector* | `6.01 ms` Stage 0 · `10.01 ms` (`40p`) |
+| **`typhoon-ai/typhoon-ocr1.5-2b`** | `Apache-2.0` (`BF16`, CUDA) | `6,247.1 MB` | `80.01%` (`81.51` / `78.52`) | `58.61%` (`52.74` / `64.48`) | **`69.86%`** (`66.06` / `73.66`) ✨ | `5,596.5` (AEC) · `39,481.6` (Omni) · **`33,628.8`** (Thai) |
+| **`opendatalab/MinerU2.5-2509-1.2B`** | `Apache-2.0` (`BF16`, 2-step) | **`2,851.4 MB`** | `76.44%` (`75.27` / `77.61`) | **`70.56%`** (`63.77` / `77.35`) ✨ | `11.42%` (`9.67` / `13.16`) | `12,618.0` (AEC) · `47,508.5` (Omni) · `70,910.8` (Thai) |
+
+> **Key Empirical Finding (Why Hybrid Routing Wins)**: No monolithic VLM dominates every domain — `MinerU2.5-1.2B` leads EN/ZH `OmniDocBench N=100` by **`+11.95 pts`** (`70.56%` vs `58.61%`) yet collapses on Thai (`11.42%`, `90%` non-empty), whereas `typhoon-ocr1.5-2b` leads `ThaiOCRBench N=100` by **`+58.44 pts`** (`69.86%`, `6.12×` higher accuracy, `2.11×` faster; `91.90%` Full-page OCR & `79.74%` Document parsing). Meanwhile, **`XOCR v3.0 --backend apache`** resolves born-digital/CAD sheets at **`100.00%`** in **`6.44–7.75 ms/page`** (**`~869×` faster than Typhoon-2B**, **`~1,959×` faster than MinerU2.5**, and **`22.5%` faster than `PyMuPDF`** on 40p born-digital PDFs with `"fitz" not in sys.modules`).
+
+<details>
+<summary><b>Per-Stratum Breakdown & Pinned Provenance (`OmniDocBench N=100`, `ThaiOCRBench N=100`, `Open AEC` Parity)</b></summary>
+
+* **`XOCR v3.0` Open AEC `apache` vs `pymupdf` (`33` items, `CC0-1.0`)**: Exact `1.0000` parity across `grid`, `callout`, `diff`, `boq`/`table_f1`, `shx`, and `thai_fb`/`mean_edit_sim`; `40p` born-digital latency `310.0 ms` (`apache`) vs `400.2 ms` (`pymupdf`) = **`0.775×`**; `zero_fitz_apache_probe` **`PASSED`**.
+* **`OmniDocBench N=100` (`opendatalab/OmniDocBench` @ `aa1ee96d106d`, `CC-BY-NC-4.0`, Eval-Only)**: `MinerU2.5-1.2B` vs `typhoon-1.5-2b` Combined (`(EditSim + Trigram F1)/2`) — `magazine` (`93.21%` vs `83.35%`), `academic_literature` (`79.67%` vs `76.35%`), `PPT2PDF` (`78.72%` vs `79.17%`), `newspaper` (`78.71%` vs `53.85%`), `note` (`78.52%` vs `72.61%`), `colorful_textbook` (`76.54%` vs `50.85%`), `exam_paper` (`66.47%` vs `52.52%`), `historical_document` (`57.72%` vs `16.06%`), `book` (`49.66%` vs `42.45%`), `research_report` (`40.11%` vs `36.82%`).
+* **`ThaiOCRBench N=100` (`typhoon-ai/ThaiOCRBench` @ `ca610d1ab330`, `CC-BY-SA-4.0`, `4 × 25` official tasks)**: `typhoon-1.5-2b` vs `MinerU2.5-1.2B` — `Full-page OCR` (`91.90%` vs `9.97%`), `Document parsing` (`79.74%` vs `11.90%`), `Table parsing` (`57.11%` vs `23.04%`), `Handwritten` (`50.70%` vs `0.75%`).
+
+</details>
+
+* **Local `0 CU` Open AEC/EIA Harness ([`benchmarks/run_open_aec_benchmark.py`](./benchmarks/run_open_aec_benchmark.py))**:
+  * Emits `XOCR_BENCH_DIR/license_manifest.json` pinning every source's URL/HF repo, immutable revision SHA, SHA-256, license tag (`opendatalab/OmniDocBench` `CC-BY-NC-4.0`, `scb10x/ThaiOCRBench` `CC-BY-SA-4.0`, `Public-Domain-US-Gov`, `CC0-1.0`), and `commercial_training_eligible` flag.
+  * Evaluates `XOCR --backend apache` vs `XOCR --backend pymupdf` (CER/EditSim, table F1/cell accuracy, CAD grid-bubble/callout/diff accuracy, Stage 0 latency, 40p born-digital latency ratio `<= 3.0x`, and `sys.meta_path` zero-`fitz` isolation) across deterministic `>= 30`-sheet synthetic AEC/CAD ground-truth fixtures + optional public-domain US Federal drawings.
+  * Supports `--baselines docling,marker,typhoon-2b,typhoon-3b-qat` via isolated external venv flags (`--docling-python`, `--marker-python`) and `--smoke N` (`0 CU`, verified `5/5` PDFs / `11` pages on local CUDA).
+* **Colab `O1` VLM Runner ([`benchmarks/colab_o1_vlm_benchmark.py`](./benchmarks/colab_o1_vlm_benchmark.py), [`benchmarks/colab_o1_vlm_benchmark.ipynb`](./benchmarks/colab_o1_vlm_benchmark.ipynb), [`benchmarks/stage3b_drive_stage.py`](./benchmarks/stage3b_drive_stage.py))**:
+  * Runs `vLLM` continuous batching (`sm_89+` FP8 / `sm_80` BF16 KV cache) across `OmniDocBench` + Open AEC raster subsets with VRAM-tier auto-gating (`>= 20 GB` BF16 `L4`/`A100`/`G4`, `T4` banned, `Qwen2.5-VL-72B-AWQ` gated on `>= 75 GB`), NVMe `/content/` `.tar` SHA-256 staging, `n=10` CU-meter calibration, incremental Drive receipt checkpoints, and `finally: runtime.unassign()` teardown.
+
+---
+
 ## 3. Quick Start: Standalone CLI & Multi-Platform Agent Skill
 
 ### A. Dependencies
 ```bash
-# 1. Fast Vector + Two-Stage Booktabs Table Surgery (CPU, ~97 ms/page):
+# 1. Commercial-Clean Primary PDF Backend (Apache PDFium + Pillow + optional MIT/BSD helpers):
+pip install pypdfium2 pillow
+pip install pdfminer.six pypdf   # optional pure-Python helpers
+
+# 1b. Optional PyMuPDF Backend (GNU AGPL-3.0 or commercial Artifex license):
 pip install pymupdf
 
 # 2. Local GPU VLM Tier 2A (SCB 10X Typhoon-OCR v1.5 - 2B bf16 & 3B-QAT bf16 / 4-bit):
@@ -275,12 +318,13 @@ pip install easyocr pytesseract pillow
 
 ### B. Run as a Standalone Python CLI (`ocr_runner.py`)
 ```bash
-# 1. Verify installation & CPU-safe zero-torch invariants:
+# 1. Verify installation, Apache backend zero-fitz isolation & zero-torch invariants:
 python ocr_runner.py --version
-python ocr_runner.py --self-test --profile nano
+python ocr_runner.py --self-test --backend apache --profile nano
 
-# 2. Hybrid Auto Mode (Vector + Booktabs + Aligned Tables, Typhoon-OCR v1.5 on scans):
-python ocr_runner.py "path/to/document.pdf" --output "./ocr_output" --mode auto --profile auto
+# 2. Hybrid Auto Mode (--backend auto prefers Apache pypdfium2; use --backend apache to fail closed):
+python ocr_runner.py "path/to/document.pdf" --output "./ocr_output" --backend auto --mode auto --profile auto
+python ocr_runner.py "path/to/document.pdf" --output "./ocr_output" --backend apache --mode auto --profile nano
 
 # 3. Spatial CAD Drawing Index (A1..D4), Multi-Scale Views & <10 ms ROI Sniper (CPU nano):
 python ocr_runner.py "path/to/master_plan.pdf" --output "./ocr_output" \
@@ -300,8 +344,9 @@ python ocr_runner.py "path/to/rev2.pdf" --diff-with "path/to/rev1.pdf" --output 
 python ocr_runner.py "path/to/document.pdf" --output "./ocr_output" --no-stitch-tables
 python ocr_runner.py "path/to/thai_budget_table.png" --output "./ocr_output" --vlm-backend typhoon-2b
 
-# 6. Run the Deterministic Test Suite (21 tests) & Reproducible Benchmark / Conformal Evolution Suites:
-python -m pytest -q tests
+# 6. Run Deterministic Test Suites & Reproducible Open Benchmark / Conformal Evolution Suites:
+python -B -m pytest -p no:cacheprovider -q tests
+python benchmarks/run_open_aec_benchmark.py --smoke 5
 python benchmarks/run_benchmark.py
 python benchmarks/run_xocr_evolution.py --verify-zero-leakage
 python benchmarks/run_typhoon_xocr_benchmark.py
@@ -312,7 +357,7 @@ python benchmarks/run_comprehensive_thai_benchmark.py
 * `extracted_document.md`: Reading-order Markdown (`## Page N`) with **inline GitHub Flavored Markdown tables** (`| Col A | Col B |`) and optional `## Drawing Revision Diff`.
 * `extracted_text.txt`: Page-delimited plain text (`--- PAGE N ---`).
 * `table_p{page}_{table_id}.csv`: UTF-8 with BOM (`utf-8-sig`) RFC-4180 CSV tables (stitched multi-page tables overwrite `table_p{start_page}_{id}.csv` and remove superseded continuation fragment CSVs unless `--no-stitch-tables` is passed) ready for `pandas.read_csv()` or Excel.
-* `ocr_manifest.json`: Top-level run summary (`version`, `profile`, `total_pdf_pages`, `pages_processed`, `total_chars`, `tables_extracted`, `table_merge_events`, `low_text_or_ocr_pages`, `elapsed_ms`, plus optional `spatial_index_path`, `rendered_views`, `sniper_rois`, `drawing_diff_summary`) and per-page `pages[]` telemetry (`page`, `regime`, `regime_confidence`, `conformal_abstain`, `char_count`, `table_count`, `garble_ratio`, `image_count`, `image_area_ratio`, `unexplained_canvas_ratio`, `exploded_glyphs_suspected`, `short_stroke_ratio`, `stage0_ms`, `needs_ocr`, `needs_vision`, `engine`, plus optional `ocr_warning`, `tiled_canvas`).
+* `ocr_manifest.json`: Top-level run summary (`version`, `profile`, `backend`, `backend_version`, optional `backend_fallback_warning`, `total_pdf_pages`, `pages_processed`, `total_chars`, `tables_extracted`, `table_merge_events`, `low_text_or_ocr_pages`, `elapsed_ms`, plus optional `spatial_index_path`, `rendered_views`, `sniper_rois`, `drawing_diff_summary`) and per-page `pages[]` telemetry (`page`, `regime`, `regime_confidence`, `conformal_abstain`, `char_count`, `table_count`, `garble_ratio`, `image_count`, `image_area_ratio`, `unexplained_canvas_ratio`, `exploded_glyphs_suspected`, `short_stroke_ratio`, `stage0_ms`, `needs_ocr`, `needs_vision`, `engine`, plus optional `ocr_warning`, `tiled_canvas`).
 * `spatial_index.json` *(`--drawing-index`)*: Canonical `A1..D4` grid cell summaries, `grid_axes`, `primary_sheet_id`, `callouts`, `revision_deltas`, `callout_graph`, `grid_ref`-tagged callouts/tables, and titleblock/legend hints.
 * `drawing_diff.json` *(`--diff-with`)*: Sheet-matched revision diff report (`atom_diffs`, `callout_diffs`, `revision_diffs`, `table_cell_diffs` with `numeric_delta`, and `72 DPI` `4x4` `changed_tiles`).
 * `view_p{page}_*.png` *(`--render-mode`)*: Adaptive multi-scale drawing renders (`<= 4.5 MiB`) built via single-composite caching on heavy composite sheets.
@@ -335,12 +380,21 @@ Copy `skills/xocr` into your agent platform's skills directory (or install the f
 
 ---
 
-## 4. License & Third-Party Notices (`PyMuPDF AGPL-3.0` Disclosure)
+## 4. License, CLA & Third-Party Notices (`AGPL-3.0-or-later` | Commercial Dual-License)
 
-First-party `xocr` source code is released under the **[MIT License](./LICENSE)** by **[ISCV | Isocurve Research Lab (`@iscvlab`)](https://github.com/iscvlab)** and **Napat Phasundhiae (`@napattan`)**. Full third-party attributions and runtime license boundaries are documented in **[`NOTICE`](./NOTICE)**:
+XOCR **`v3.0.0+`** is dual-licensed by **[ISCV | Isocurve Research Lab (`@iscvlab`)](https://github.com/iscvlab)** and **Napat Phasundhiae (`@napattan`)** under your choice of:
 
-* **Runtime PDF Engine (`PyMuPDF` / `fitz`) — `GNU AGPL-3.0` Boundary Notice**: `xocr` first-party source code is `MIT`, **but** executing Tier-0/Tier-1 PDF parsing invokes `PyMuPDF` (`import fitz`), which is dual-licensed under **`GNU AGPL-3.0`** (or a commercial Artifex license). Distributing bundled binaries or providing network/SaaS access with `PyMuPDF` linked triggers `AGPL-3.0` copyleft obligations unless a commercial Artifex license is obtained or the PDF backend is swapped to `pypdfium2`/`pypdf`.
-* **Third-Party OCR & VLM Backends**: Tier 1 and Tier 2 VLM backends interoperate with Baidu's **[`Unlimited-OCR` / `Unlimited-OCR 2`](https://github.com/baidu/Unlimited-OCR)** (**`MIT License`**) and SCB 10X's **[`Typhoon-OCR v1.5`](https://github.com/scb-10x/typhoon-ocr)** (**`Apache-2.0`**), alongside optional **`RapidOCR`**, **`EasyOCR`**, and **`pytesseract`** (**`Apache-2.0`**).
+1. **`GNU AGPL-3.0-or-later`** (full official FSF text in **[`LICENSE`](./LICENSE)**); **OR**
+2. **Commercial License** (for proprietary products, closed binaries, or commercial SaaS without AGPL-3.0 copyleft obligations; contact `tanfasantia@gmail.com`).
+
+* **Prior Releases (`<= v2.4.0`)**: All prior releases and git tags up to and including `v2.4.0` (including the frozen `v2.4.0` skill mirror in `iscvlab/xboost`) remain irrevocably licensed under the **`MIT License`**.
+* **Contributor License Agreement (CLA)**: All contributions to `v3.0.0+` require acceptance of the Individual & Corporate CLA in **[`CONTRIBUTING.md`](./CONTRIBUTING.md)**.
+* **Third-Party Attributions & Optional Runtime Backends (see [`NOTICE`](./NOTICE))**:
+  * **`pypdfium2`** (`Apache-2.0` / `BSD-3-Clause`): Primary commercial-clean C++ PDFium backend (`--backend apache`, default under `--backend auto`).
+  * **`pdfminer.six`** (`MIT`) & **`pypdf`** (`BSD-3-Clause`): Optional pure-Python PDF utilities / cold fallbacks.
+  * **`Pillow`** (`HPND` / `MIT-CMU`): Image processing and PNG/RGB encoding.
+  * **`PyMuPDF` (`fitz`)** (`GNU AGPL-3.0` or commercial Artifex license): Optional runtime backend (`--backend pymupdf`, or `--backend auto` fallback emitting `backend_fallback_warning` when `pypdfium2` is absent). Running `--backend apache` executes with zero `fitz` imports.
+  * **`Typhoon-OCR v1.5`**, **`RapidOCR`**, **`EasyOCR`**, and **`pytesseract`** (`Apache-2.0`), plus **`Unlimited-OCR` / `Unlimited-OCR-2`** (`MIT`).
 
 ### Upstream Academic Citations
 

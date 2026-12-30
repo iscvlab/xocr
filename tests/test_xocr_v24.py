@@ -38,7 +38,7 @@ def _draw_octagon(page, cx, cy, r):
 
 def test_v24_version_seam_a_frozen_genomes_and_zero_torch():
     """Verify v2.4.0 Seam A exports, LF byte parity, frozen genomes, and zero torch on nano/edge."""
-    assert ocr_runner.__version__ == "2.4.0"
+    assert tuple(int(p) for p in ocr_runner.__version__.split(".")[:3]) >= (2, 4, 0)
     required_v24 = {
         "extract_grid_axes",
         "resolve_grid_ref",
@@ -82,7 +82,7 @@ def test_v24_version_seam_a_frozen_genomes_and_zero_torch():
         )
         payload = json.loads(proc.stdout)
         assert payload["status"] == "self_test_passed"
-        assert payload["version"] == "2.4.0"
+        assert tuple(int(p) for p in payload["version"].split(".")[:3]) >= (2, 4, 0)
         assert payload["torch_loaded"] is False
         assert payload["tables_extracted"] >= 2
 

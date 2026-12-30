@@ -1,21 +1,40 @@
-XOCR
+XOCR (v3.0.0)
 Copyright (c) 2026 ISCV | Isocurve Research Lab (@iscvlab) & Napat Phasundhiae (@napattan)
 
-First-Party License:
+First-Party Dual-License:
 All first-party source code, documentation, and calibrated routing genomes in
-this repository are released under the MIT License (see LICENSE).
+XOCR v3.0.0+ are dual-licensed under your choice of:
+  1. GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)
+     (full official text included verbatim in LICENSE); OR
+  2. A Commercial License from ISCV | Isocurve Research Lab (@iscvlab) &
+     Napat Phasundhiae (@napattan) — inquiries: tanfasantia@gmail.com
 
-Third-Party Integrations & Dependencies:
+Prior Releases (<= v2.4.0):
+All prior releases and git tags up to and including v2.4.0 remain irrevocably
+licensed under the MIT License.
+
+Contributor License Agreement (CLA):
+Contributions to XOCR v3.0.0+ require acceptance of the Individual & Corporate
+CLA in CONTRIBUTING.md, granting dual-licensing rights under AGPL-3.0-or-later
+and Commercial Licenses.
+
+Third-Party Dependencies & Optional Runtime Backends:
+- pypdfium2 (https://github.com/pypdfium2-team/pypdfium2):
+  Apache-2.0 / BSD-3-Clause License (commercial-clean primary C++ PDFium
+  backend for --backend apache and default --backend auto).
+- pdfminer.six (https://github.com/pdfminer/pdfminer.six):
+  MIT License (optional pure-Python PDF helper / cold CMap fallback).
+- pypdf (https://github.com/py-pdf/pypdf):
+  BSD-3-Clause License (optional PDF utility).
+- Pillow (https://python-pillow.org/):
+  HPND / MIT-CMU License (image processing, PNG rendering, and RGB encoding).
+- PyMuPDF / fitz (https://github.com/pymupdf/PyMuPDF):
+  GNU AGPL-3.0 (or commercial Artifex license) — OPTIONAL runtime backend
+  (--backend pymupdf, or --backend auto fallback when pypdfium2 is absent,
+  emitting an explicit backend_fallback_warning in ocr_manifest.json).
+  Running --backend apache executes with zero fitz/pymupdf imports.
 - Baidu Unlimited-OCR / Unlimited-OCR 2 (https://github.com/baidu/Unlimited-OCR):
   MIT License (Copyright (c) 2026 Baidu, Inc.).
 - SCB 10X Typhoon-OCR (https://github.com/scb-10x/typhoon-ocr), RapidOCR,
   EasyOCR, and pytesseract:
   Apache License, Version 2.0 (Apache-2.0).
-
-Runtime PDF Engine (PyMuPDF / fitz) — GNU AGPL-3.0 Boundary Notice:
-`xocr` first-party source code is licensed under the MIT License, **but**
-executing Tier-0/Tier-1 PDF parsing invokes `PyMuPDF` (`import fitz`), which
-is dual-licensed under **GNU AGPL-3.0** (or a commercial Artifex license).
-Distributing bundled binaries or providing network/SaaS access with `PyMuPDF`
-linked triggers `AGPL-3.0` copyleft obligations unless a commercial Artifex
-license is obtained or the PDF backend is swapped to `pypdfium2` / `pypdf`.

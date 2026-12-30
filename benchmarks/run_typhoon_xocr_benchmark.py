@@ -29,8 +29,30 @@ if sys.stdout and hasattr(sys.stdout, "reconfigure"):
 BENCH_DIR = os.path.dirname(os.path.abspath(__file__))
 XOCR_ROOT = os.path.dirname(BENCH_DIR)
 WORKSPACE_PARENT = os.path.dirname(XOCR_ROOT)
-TYPHOON_REPO = os.path.join(WORKSPACE_PARENT, "OpenSource-Packages", "typhoon-ocr")
-THESIS_SUPPORT = os.path.join(WORKSPACE_PARENT, "thesis-support")
+if BENCH_DIR not in sys.path:
+    sys.path.insert(0, BENCH_DIR)
+from stage3b_drive_stage import assert_outside_repo  # noqa: E402
+
+TYPHOON_REPO = os.environ.get(
+    "XOCR_TYPHOON_REPO",
+    os.path.join(WORKSPACE_PARENT, "OpenSource-Packages", "typhoon-ocr"),
+)
+_BENCH_CACHE_DIR = str(
+    assert_outside_repo(
+        os.environ.get("XOCR_BENCH_DIR", os.path.join(tempfile.gettempdir(), "xocr_bench_cache")),
+        XOCR_ROOT,
+        label="XOCR_BENCH_DIR",
+        create=False,
+    )
+)
+THESIS_SUPPORT = str(
+    assert_outside_repo(
+        os.environ.get("XOCR_BENCH_SUPPORT_DIR", os.path.join(_BENCH_CACHE_DIR, "support")),
+        XOCR_ROOT,
+        label="XOCR_BENCH_SUPPORT_DIR",
+        create=False,
+    )
+)
 
 if XOCR_ROOT not in sys.path:
     sys.path.insert(0, XOCR_ROOT)
@@ -382,6 +404,7 @@ def run_suite_b_sequential_document_benchmarks() -> dict:
         },
         "b3_digital_thai_gov_pdf_pages_1_to_3": {
             "xocr_hybrid_auto": {
+                "backend": hybrid_res.get("backend", "auto"),
                 "pages_processed": hybrid_res["pages_processed"],
                 "low_text_pages_routed_to_vlm": hybrid_res["low_text_pages"],
                 "total_chars": hybrid_res["total_chars"],
@@ -389,6 +412,7 @@ def run_suite_b_sequential_document_benchmarks() -> dict:
                 "elapsed_ms": hybrid_res["elapsed_ms"],
             },
             "vanilla_blind_vlm_every_page": {
+                "backend": blind_vlm_res.get("backend", "auto"),
                 "pages_processed": blind_vlm_res["pages_processed"],
                 "low_text_pages_routed_to_vlm": blind_vlm_res["low_text_pages"],
                 "total_chars": blind_vlm_res["total_chars"],
@@ -426,7 +450,8 @@ def main():
         "total_benchmark_wall_s": round(time.perf_counter() - t0, 2),
     }
 
-    out_json = os.path.join(BENCH_DIR, "typhoon_xocr_benchmark_results.json")
+    out_root = assert_outside_repo(_BENCH_CACHE_DIR, XOCR_ROOT, label="XOCR_BENCH_DIR", create=True)
+    out_json = os.path.join(str(out_root), "typhoon_xocr_benchmark_results.json")
     with open(out_json, "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2, ensure_ascii=False)
 

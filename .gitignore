@@ -6,3 +6,11 @@ ocr_output/
 _tmp_pages/
 _vlm_stage/
 .DS_Store
+benchmarks/cache_*/
+benchmarks/fixtures/
+benchmarks/out_*/
+.xocr_bench/
+*.pdf
+*.tar
+*.parquet
+*.arrow

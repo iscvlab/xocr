@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""High-speed, zero-corruption PDF, CAD Drawing & Image OCR engine for /xocr (v2.4.0).
+"""High-speed, zero-corruption PDF, CAD Drawing & Image OCR engine for /xocr (v3.0.0).
 
 Features:
 1. 5-Profile Hardware Architecture (`--profile auto|nano|edge|workstation|max`)
@@ -7,7 +7,7 @@ Features:
 2. Zero-Hang Stage 0 Image Probe (`page.get_images(full=False)`) + 4-Regime
    8D Simplex + Platt + Split-Conformal Page Classifier (`xocr_genomes.json`)
    with exploded `.SHX` stroke-CAD detection (`short_stroke_ratio`).
-3. Single-pass C++ PyMuPDF (`fitz`) coordinate-sorted text (`sort=True`) with
+3. Single-pass pluggable Apache PDFium / PyMuPDF coordinate-sorted text (`sort=True`) with
    surgical faux-bold de-ghosting, orientation-aware callout assembly (`0/90/270/angle`),
    Two-Stage Grid + LaTeX `booktabs` table surgery, Borderless Coordinate-Aligned
    Table Recovery (`_extract_aligned_block_tables`), and 6-Gate Multi-Page Table
@@ -36,6 +36,7 @@ import io
 import json
 import math
 import os
+from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -46,10 +47,83 @@ import time
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 
-__version__ = "2.4.0"
+__version__ = "3.0.0"
 
 sys.dont_write_bytecode = True
 warnings.filterwarnings("ignore", category=UserWarning)
+
+
+def _load_xocr_backends():
+    """Load local backends/ under private _xocr_backends namespace (anti-shadowing)."""
+    pkg_name = "_xocr_backends"
+    backends_dir = Path(__file__).resolve().parent / "backends"
+    init_py = backends_dir / "__init__.py"
+    if not init_py.is_file():
+        raise ImportError(f"Missing XOCR backends package at {init_py}")
+
+    existing = sys.modules.get(pkg_name)
+    existing_file = getattr(existing, "__file__", None) if existing is not None else None
+    if existing is not None and existing_file and Path(existing_file).resolve() == init_py.resolve():
+        pkg_mod = existing
+    else:
+        spec = importlib.util.spec_from_file_location(
+            pkg_name,
+            str(init_py),
+            submodule_search_locations=[str(backends_dir)],
+        )
+        if spec is None or spec.loader is None:
+            raise ImportError(f"Could not create module spec for {init_py}")
+        pkg_mod = importlib.util.module_from_spec(spec)
+        sys.modules[pkg_name] = pkg_mod
+        try:
+            spec.loader.exec_module(pkg_mod)
+        except Exception:
+            sys.modules.pop(pkg_name, None)
+            raise
+
+    for submod in (
+        "types",
+        "pymupdf_adapter",
+        "apache_adapter",
+        "apache_tables",
+        "pdf_writer_stdlib",
+    ):
+        sub_fqn = f"{pkg_name}.{submod}"
+        sub_path = backends_dir / f"{submod}.py"
+        if not sub_path.is_file():
+            continue
+        sub_existing = sys.modules.get(sub_fqn)
+        sub_existing_file = (
+            getattr(sub_existing, "__file__", None) if sub_existing is not None else None
+        )
+        if (
+            sub_existing is not None
+            and sub_existing_file
+            and Path(sub_existing_file).resolve() == sub_path.resolve()
+        ):
+            continue
+        sub_spec = importlib.util.spec_from_file_location(sub_fqn, str(sub_path))
+        if sub_spec is not None and sub_spec.loader is not None:
+            sub_mod = importlib.util.module_from_spec(sub_spec)
+            sub_mod.__package__ = pkg_name
+            sys.modules[sub_fqn] = sub_mod
+            try:
+                sub_spec.loader.exec_module(sub_mod)
+            except Exception:
+                sys.modules.pop(sub_fqn, None)
+                raise
+    return pkg_mod
+
+
+_BACKENDS_PKG = _load_xocr_backends()
+XOCR_BACKENDS = getattr(_BACKENDS_PKG, "BACKEND_NAMES", ("auto", "apache", "pymupdf"))
+resolve_pdf_backend = _BACKENDS_PKG.resolve_pdf_backend
+open_pdf = _BACKENDS_PKG.open_pdf
+is_pdf_doc = _BACKENDS_PKG.is_pdf_doc
+Rect = _BACKENDS_PKG.Rect
+Point = _BACKENDS_PKG.Point
+_APACHE_TABLES_MOD = sys.modules["_xocr_backends.apache_tables"]
+_PDF_WRITER_STDLIB_MOD = sys.modules["_xocr_backends.pdf_writer_stdlib"]
 
 XOCR_PROFILES = ("auto", "nano", "edge", "workstation", "max")
 XOCR_REGIMES = (
@@ -106,6 +180,8 @@ SEAM_A_SYMBOLS = (
     "build_callout_graph",
     "stitch_multipage_tables",
     "diff_pdf_drawings",
+    "XOCR_BACKENDS",
+    "resolve_pdf_backend",
 )
 
 DEFAULT_XOCR_GENOMES = {
@@ -384,6 +460,8 @@ def _fast_page_image_metrics(page):
 
     try:
         imgs = page.get_images(full=False) or []
+    except (ImportError, AssertionError):
+        raise
     except Exception:  # nosec B110
         imgs = []
 
@@ -447,6 +525,8 @@ def _fast_page_image_metrics(page):
                     max_img_area = area
         if img_infos:
             image_area_ratio = round(min(1.0, max_img_area / page_area), 4)
+    except (ImportError, AssertionError):
+        raise
     except Exception:  # nosec B110
         pass
 
@@ -518,14 +598,21 @@ def load_xocr_genomes(genomes_file=None):
 
     script_dir = os.path.dirname(os.path.abspath(__file__))
     parent_1 = os.path.dirname(script_dir)
-    parent_2 = os.path.dirname(parent_1)
-    parent_3 = os.path.dirname(parent_2)
+    is_skill_dir = (
+        os.path.basename(script_dir) == "scripts"
+        or os.path.isfile(os.path.join(parent_1, "SKILL.md"))
+    )
     candidates = [
         os.path.join(script_dir, "resources", "xocr_genomes.json"),
         os.path.join(parent_1, "resources", "xocr_genomes.json"),
-        os.path.join(parent_2, "resources", "xocr_genomes.json"),
-        os.path.join(parent_3, "resources", "xocr_genomes.json"),
     ]
+    if not is_skill_dir:
+        parent_2 = os.path.dirname(parent_1)
+        parent_3 = os.path.dirname(parent_2)
+        candidates.extend([
+            os.path.join(parent_2, "resources", "xocr_genomes.json"),
+            os.path.join(parent_3, "resources", "xocr_genomes.json"),
+        ])
     for cand in candidates:
         if cand and os.path.isfile(cand):
             try:
@@ -764,9 +851,8 @@ def _extract_text_and_dict_fast(page):
         return "", None
     if hasattr(page, "get_textpage"):
         try:
-            import fitz
-
-            txt_flags = getattr(fitz, "TEXTFLAGS_TEXT", 0)
+            fitz_mod = sys.modules.get("fitz")
+            txt_flags = getattr(fitz_mod, "TEXTFLAGS_TEXT", 0) if fitz_mod is not None else 0
             tp = page.get_textpage(flags=txt_flags)
             raw_txt = page.get_text("text", textpage=tp, sort=True) or ""
             pdict = page.get_text("dict", textpage=tp) or {}
@@ -775,6 +861,8 @@ def _extract_text_and_dict_fast(page):
                 return raw_txt, pdict
             clean_txt = _rebuild_clean_text_from_dict(clean_pdict)
             return (clean_txt if clean_txt else raw_txt), clean_pdict
+        except (ImportError, AssertionError):
+            raise
         except Exception:  # nosec B110
             pass
     try:
@@ -782,6 +870,8 @@ def _extract_text_and_dict_fast(page):
             page.get_text("text", sort=True) if hasattr(page, "get_text") else ""
         )
         return raw_txt or "", None
+    except (ImportError, AssertionError):
+        raise
     except Exception:  # nosec B110
         return "", None
 
@@ -987,9 +1077,8 @@ def _extract_clean_text_atoms(page, blocks=None, text_dict=None):
             if text_dict is not None:
                 pdict = text_dict
             else:
-                import fitz
-
-                txt_flags = getattr(fitz, "TEXTFLAGS_TEXT", 0)
+                fitz_mod = sys.modules.get("fitz")
+                txt_flags = getattr(fitz_mod, "TEXTFLAGS_TEXT", 0) if fitz_mod is not None else 0
                 pdict = page.get_text("dict", flags=txt_flags) or {}
 
             dict_blocks = [
@@ -1083,6 +1172,8 @@ def _extract_clean_text_atoms(page, blocks=None, text_dict=None):
 
             if atoms:
                 return atoms
+        except (ImportError, AssertionError):
+            raise
         except Exception:  # nosec B110
             atoms = []
 
@@ -1218,6 +1309,8 @@ def _probe_drawings_fast(page, img_metrics):
 
     try:
         drawings = page.get_drawings() or []
+    except (ImportError, AssertionError):
+        raise
     except Exception:  # nosec B110
         drawings = []
     return drawings, False
@@ -1682,6 +1775,8 @@ def _safe_probe_drawings(page, drawings=None):
         return drws
     try:
         return page.get_drawings() or []
+    except (ImportError, AssertionError):
+        raise
     except Exception:  # nosec B110
         return []
 
@@ -3037,13 +3132,12 @@ def tile_and_stitch_canvas(
     overlap=0.10,
     max_tiles=6,
     target_dpi=None,
+    backend="auto",
 ):
     """Render composite once, crop adaptive overlapping tiles, run OCR, and stitch."""
-    import fitz
-
     prof = resolve_hardware_profile(profile)
-    owns_doc = not isinstance(doc, fitz.Document)
-    doc_obj = fitz.open(str(doc)) if owns_doc else doc
+    owns_doc = not is_pdf_doc(doc)
+    doc_obj = open_pdf(str(doc) if owns_doc else doc, backend=backend)
     owns_tile_dir = False
     tile_dir = None
     succeeded = False
@@ -3111,6 +3205,10 @@ def tile_and_stitch_canvas(
             eff_dpi,
             max_comp_px,
             cache_dir=cache_dir,
+            backend_name=getattr(page, "backend_name", getattr(doc_obj, "backend_name", backend)),
+            renderer_version=getattr(
+                page, "renderer_version", getattr(doc_obj, "renderer_version", "0")
+            ),
         )
         comp_w, comp_h = composite_img.size
 
@@ -3719,7 +3817,16 @@ def _draw_grid_overlay(pil_img, cols=4, rows=4, draw_cells=True):
     return Image.alpha_composite(base, overlay).convert("RGB")
 
 
-def _get_or_build_composite(page, doc_key, page_num, target_dpi, max_composite_px, cache_dir=None):
+def _get_or_build_composite(
+    page,
+    doc_key,
+    page_num,
+    target_dpi,
+    max_composite_px,
+    cache_dir=None,
+    backend_name=None,
+    renderer_version=None,
+):
     """Render full-page composite once per page/DPI and reuse across crops/tiles."""
     from PIL import Image
 
@@ -3730,13 +3837,27 @@ def _get_or_build_composite(page, doc_key, page_num, target_dpi, max_composite_p
     if (max_pt * eff_dpi / 72.0) > max_composite_px:
         eff_dpi = max(72, int(max_composite_px * 72.0 / max_pt))
 
-    cache_key = (doc_key, int(page_num), int(eff_dpi))
+    bname = str(backend_name or getattr(page, "backend_name", "pymupdf"))
+    if renderer_version is not None:
+        rver = str(renderer_version)
+    else:
+        rver = getattr(page, "renderer_version", None)
+        if rver is None and bname == "pymupdf":
+            rver = getattr(sys.modules.get("fitz"), "__version__", "0")
+        rver = str(rver or "0")
+    bname_slug = re.sub(r"[^A-Za-z0-9._-]+", "_", bname)
+    rver_slug = re.sub(r"[^A-Za-z0-9._-]+", "_", rver)
+
+    cache_key = (bname_slug, rver_slug, doc_key, int(page_num), int(eff_dpi))
     disk_path = None
     if cache_dir:
         import hashlib
 
         doc_hash = hashlib.sha256(str(doc_key).encode("utf-8")).hexdigest()[:16]
-        disk_path = os.path.join(cache_dir, f"composite_{doc_hash}_p{page_num}_d{eff_dpi}.png")
+        disk_path = os.path.join(
+            cache_dir,
+            f"composite_{bname_slug}_{rver_slug}_{doc_hash}_p{page_num}_d{eff_dpi}.png",
+        )
 
     with _COMPOSITE_CACHE_LOCK:
         cached = _COMPOSITE_CACHE.get(cache_key)
@@ -3793,9 +3914,9 @@ def render_drawing_view(
     profile="edge",
     out_path=None,
     cache_dir=None,
+    backend="auto",
 ):
     """Render multi-scale overview/crop/around_text/tile/quadrants drawing views."""
-    import fitz
     from PIL import Image
 
     prof = resolve_hardware_profile(profile)
@@ -3806,8 +3927,8 @@ def render_drawing_view(
             f"Unsupported render_mode {render_mode!r}; expected one of {list(valid_modes)}."
         )
 
-    owns_doc = not isinstance(doc_or_path, fitz.Document)
-    doc = fitz.open(str(doc_or_path)) if owns_doc else doc_or_path
+    owns_doc = not is_pdf_doc(doc_or_path)
+    doc = open_pdf(str(doc_or_path) if owns_doc else doc_or_path, backend=backend)
     try:
         if page_num < 1 or page_num > len(doc):
             raise ValueError(
@@ -3967,6 +4088,10 @@ def render_drawing_view(
                 comp_target,
                 prof["max_composite_px"],
                 cache_dir=cache_dir,
+                backend_name=getattr(page, "backend_name", getattr(doc, "backend_name", backend)),
+                renderer_version=getattr(
+                    page, "renderer_version", getattr(doc, "renderer_version", "0")
+                ),
             )
 
         views = []
@@ -3987,12 +4112,18 @@ def render_drawing_view(
                 view_img = composite_img.crop((px0, py0, px1, py1))
                 actual_dpi = composite_dpi
             else:
-                clip = fitz.Rect(pt_bbox[0], pt_bbox[1], pt_bbox[2], pt_bbox[3])
-                max_clip_pt = max(1.0, clip.width, clip.height)
+                clip_rect = Rect(pt_bbox[0], pt_bbox[1], pt_bbox[2], pt_bbox[3])
+                max_clip_pt = max(1.0, clip_rect.width, clip_rect.height)
                 actual_dpi = eff_dpi
                 if (max_clip_pt * actual_dpi / 72.0) > prof["max_composite_px"]:
                     actual_dpi = max(72, int(prof["max_composite_px"] * 72.0 / max_clip_pt))
-                pix = page.get_pixmap(clip=clip, dpi=actual_dpi, alpha=False)
+                clip_tuple = (
+                    float(pt_bbox[0]),
+                    float(pt_bbox[1]),
+                    float(pt_bbox[2]),
+                    float(pt_bbox[3]),
+                )
+                pix = page.get_pixmap(clip=clip_tuple, dpi=actual_dpi, alpha=False)
                 view_img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
 
             if grid_overlay:
@@ -4220,6 +4351,8 @@ def _find_booktabs_rule_bboxes(page, drawings=None):
     if drawings is None:
         try:
             drawings = page.get_drawings() or []
+        except (ImportError, AssertionError):
+            raise
         except Exception:  # nosec B110
             return []
 
@@ -4279,18 +4412,33 @@ def _find_booktabs_rule_bboxes(page, drawings=None):
 
 
 def extract_tables_from_page(
-    page, fitz_mod, raw_text: str = "", drawings=None, return_meta: bool = False
+    page, fitz_mod=None, raw_text: str = "", drawings=None, return_meta: bool = False
 ):
-    """Two-Stage Grid + LaTeX booktabs table extractor using PyMuPDF."""
+    """Two-Stage Grid + LaTeX booktabs table extractor (Apache + PyMuPDF)."""
+    del fitz_mod
     extracted = []
     if drawings is None:
         try:
             drawings = page.get_drawings() or []
+        except (ImportError, AssertionError):
+            raise
         except Exception:  # nosec B110
             drawings = []
 
     if not drawings:
         return extracted
+
+    if getattr(page, "backend_name", "pymupdf") == "apache" or not getattr(
+        page, "supports_native_tables", hasattr(page, "find_tables")
+    ):
+        return _APACHE_TABLES_MOD.extract_tables_from_apache_page(
+            page,
+            raw_text=raw_text,
+            drawings=drawings,
+            return_meta=return_meta,
+            clean_rows_fn=_clean_table_rows_with_meta,
+            find_booktabs_fn=_find_booktabs_rule_bboxes,
+        )
 
     h_rules_cnt = 0
     g_rects_cnt = 0
@@ -4321,6 +4469,8 @@ def extract_tables_from_page(
 
     try:
         raw_tabs = page.find_tables().tables
+    except (ImportError, AssertionError):
+        raise
     except Exception:  # nosec B110
         raw_tabs = []
 
@@ -4397,10 +4547,18 @@ def extract_tables_from_page(
                 matched = True
                 break
         if not matched:
-            near_rect = fitz_mod.Rect(
-                0, rbox[1] - 48, page.rect.width, rbox[3] + 48
+            near_rect = (
+                float(page.rect.x0),
+                float(rbox[1]) - 48.0,
+                float(page.rect.x1),
+                float(rbox[3]) + 48.0,
             )
-            top_rect = fitz_mod.Rect(rbox[0], rbox[1], rbox[2], rbox[1] + 24)
+            top_rect = (
+                float(rbox[0]),
+                float(rbox[1]),
+                float(rbox[2]),
+                float(rbox[1]) + 24.0,
+            )
             near_txt = page.get_text("text", clip=near_rect) or ""
             top_txt = (page.get_text("text", clip=top_rect) or "").strip()
             if re.search(
@@ -4447,7 +4605,7 @@ def extract_tables_from_page(
             candidates.append((t0_rows, grp["bbox"], grp["raw_cols"], grp["source"]))
         else:
             try:
-                clip_rect = fitz_mod.Rect(grp["bbox"])
+                clip_rect = tuple(float(v) for v in grp["bbox"])
                 min_v = 2 if not grp["rows_list"] else 3
                 sub_tabs = page.find_tables(
                     clip=clip_rect,
@@ -4463,6 +4621,8 @@ def extract_tables_from_page(
                         st, page.rect, st_box, st_ncol
                     )
                     candidates.append((st_rows, st_box, st_raw_cols, "booktabs"))
+            except (ImportError, AssertionError):
+                raise
             except Exception:  # nosec B110
                 pass
             if not candidates and t0_rows:
@@ -4820,15 +4980,15 @@ def _run_typhoon_transformers_vlm(
 
 
 def _render_page_batch(batch_args):
-    """Worker helper opening fitz.Document once per worker batch of pages."""
-    pdf_path, dpi, items = batch_args
-    import fitz
-
-    if hasattr(fitz, "no_recommend_layout"):
-        fitz.no_recommend_layout()
+    """Worker helper opening PdfDocHandle once per worker batch of pages."""
+    if len(batch_args) == 4:
+        pdf_path, dpi, items, backend = batch_args
+    else:
+        pdf_path, dpi, items = batch_args
+        backend = "auto"
 
     rendered = []
-    doc = fitz.open(pdf_path)
+    doc = open_pdf(pdf_path, backend=backend)
     try:
         for page_idx, out_png in items:
             pix = doc[page_idx].get_pixmap(dpi=dpi)
@@ -6018,17 +6178,16 @@ def _diff_page_tables(old_tabs, new_tabs, grid_axes, cols, rows):
 
 
 def diff_pdf_drawings(
-    old_pdf, new_pdf, pages=None, profile="edge", tile_grid="4x4"
+    old_pdf, new_pdf, pages=None, profile="edge", tile_grid="4x4", backend="auto"
 ):
     """Compare two PDF drawing revisions by sheet ID, callouts, schedule cells, atoms, and 72-DPI tile MAD."""
-    import fitz
     from PIL import Image, ImageChops
 
     resolve_hardware_profile(profile)
     cols, rows = _parse_tile_grid(tile_grid)
 
-    owns_old = not isinstance(old_pdf, fitz.Document)
-    owns_new = not isinstance(new_pdf, fitz.Document)
+    owns_old = not is_pdf_doc(old_pdf)
+    owns_new = not is_pdf_doc(new_pdf)
     if owns_old and not os.path.exists(str(old_pdf)):
         raise FileNotFoundError(f"Old PDF not found for drawing diff: {old_pdf}")
     if owns_new and not os.path.exists(str(new_pdf)):
@@ -6037,8 +6196,8 @@ def diff_pdf_drawings(
     doc_new = None
 
     try:
-        doc_old = fitz.open(str(old_pdf)) if owns_old else old_pdf
-        doc_new = fitz.open(str(new_pdf)) if owns_new else new_pdf
+        doc_old = open_pdf(str(old_pdf) if owns_old else old_pdf, backend=backend)
+        doc_new = open_pdf(str(new_pdf) if owns_new else new_pdf, backend=backend)
 
         def _sel_indices(total_p):
             if pages is None:
@@ -6061,7 +6220,7 @@ def diff_pdf_drawings(
                 tile_grid=f"{cols}x{rows}",
             )
             vtabs = extract_tables_from_page(
-                pg, fitz, raw_text=raw_t, drawings=drws, return_meta=True
+                pg, fitz_mod=None, raw_text=raw_t, drawings=drws, return_meta=True
             )
             atabs = _extract_aligned_block_tables(pg, atoms=atoms)
             tabs = _dedup_merge_page_tables(vtabs, atabs, return_meta=True)
@@ -6161,10 +6320,16 @@ def diff_pdf_drawings(
             )
 
             # 72 DPI grayscale tile Mean Absolute Difference (MAD > 0.012)
-            opix = opg["page_obj"].get_pixmap(dpi=72, colorspace=fitz.csGRAY, alpha=False)
-            npix = npg["page_obj"].get_pixmap(dpi=72, colorspace=fitz.csGRAY, alpha=False)
-            o_im = Image.frombytes("L", [opix.width, opix.height], opix.samples)
-            n_im = Image.frombytes("L", [npix.width, npix.height], npix.samples)
+            opix = opg["page_obj"].get_pixmap(dpi=72, colorspace="GRAY", alpha=False)
+            npix = npg["page_obj"].get_pixmap(dpi=72, colorspace="GRAY", alpha=False)
+            o_mode = getattr(opix, "mode", None) or (
+                "L" if len(opix.samples) == opix.width * opix.height else "RGB"
+            )
+            n_mode = getattr(npix, "mode", None) or (
+                "L" if len(npix.samples) == npix.width * npix.height else "RGB"
+            )
+            o_im = Image.frombytes(o_mode, [opix.width, opix.height], opix.samples).convert("L")
+            n_im = Image.frombytes(n_mode, [npix.width, npix.height], npix.samples).convert("L")
             if o_im.size != n_im.size:
                 n_im = n_im.resize(o_im.size, Image.Resampling.BILINEAR)
             d_im = ImageChops.difference(o_im, n_im)
@@ -6260,9 +6425,9 @@ def diff_pdf_drawings(
             "removed_sheets": removed_sheets,
         }
     finally:
-        if owns_old:
+        if owns_old and doc_old is not None:
             doc_old.close()
-        if owns_new:
+        if owns_new and doc_new is not None:
             doc_new.close()
 
 
@@ -6304,7 +6469,9 @@ def _save_page_tables(output_dir, page_num, rec, raw_tables, seen_md=None):
     return added
 
 
-def _apply_stitched_tile_result(output_dir, page_num, rec, stitched, spatial_page=None):
+def _apply_stitched_tile_result(
+    output_dir, page_num, rec, stitched, spatial_page=None, vector_engine="pymupdf_vector"
+):
     """Apply tile_and_stitch_canvas output into page record, tables, and spatial_index."""
     stitched_text = stitched.get("stitched_text") or ""
     engines = stitched.get("engines") or []
@@ -6316,7 +6483,7 @@ def _apply_stitched_tile_result(output_dir, page_num, rec, stitched, spatial_pag
     if stitched_text:
         if rec["char_count"] >= 60:
             rec["text"] = f"{rec['text']}\n\n### Visual / Tiled Canvas OCR\n{stitched_text}"
-            rec["engine"] = f"pymupdf_vector+{tile_eng}"
+            rec["engine"] = f"{vector_engine}+{tile_eng}"
         else:
             rec["text"] = stitched_text
             rec["engine"] = tile_eng
@@ -6444,8 +6611,9 @@ def extract_pdf(
     xlaya_bridge=False,
     diff_with=None,
     stitch_tables=True,
+    backend="auto",
 ):
-    """Single-pass C++ PyMuPDF text/table/spatial extractor with profile-gated OCR."""
+    """Single-pass pluggable Apache PDFium / PyMuPDF extractor with profile-gated OCR."""
     t_start = time.time()
     os.makedirs(output_dir, exist_ok=True)
     text_out_path = os.path.join(output_dir, "extracted_text.txt")
@@ -6459,12 +6627,11 @@ def extract_pdf(
     genomes = load_xocr_genomes(genomes_file)
     eff_ocr_dpi = int(dpi if dpi is not None else 300)
 
-    import fitz
+    binfo = resolve_pdf_backend(backend)
+    eff_backend = binfo["backend"]
+    vector_engine_tag = binfo["engine_tag"]
 
-    if hasattr(fitz, "no_recommend_layout"):
-        fitz.no_recommend_layout()
-
-    doc = fitz.open(pdf_path)
+    doc = open_pdf(pdf_path, backend=eff_backend)
     doc_closed = False
     try:
         total_doc_pages = len(doc)
@@ -6474,7 +6641,12 @@ def extract_pdf(
         stage0_ctx = {}
         pages_needing_ocr = []
         tables_extracted = 0
-        has_fitz_tables = hasattr(fitz.Page, "find_tables")
+        needs_pdfplumber_fallback = bool(
+            eff_backend == "pymupdf"
+            and len(selected_indices) > 0
+            and doc.page_count > 0
+            and not getattr(doc[0], "supports_native_tables", True)
+        )
         spatial_pages = []
         spatial_page_map = {}
         rendered_views_all = []
@@ -6496,10 +6668,12 @@ def extract_pdf(
             stage0_ms = round((time.perf_counter() - t_p0) * 1000.0, 2)
 
             vector_tables = []
-            if has_fitz_tables:
+            if getattr(page, "backend_name", "") == "apache" or getattr(
+                page, "supports_native_tables", True
+            ):
                 vector_tables = extract_tables_from_page(
                     page,
-                    fitz,
+                    fitz_mod=None,
                     raw_text=raw_text,
                     drawings=regime_info.get("_drawings"),
                     return_meta=True,
@@ -6540,6 +6714,7 @@ def extract_pdf(
                     profile=prof["profile"],
                     out_path=output_dir,
                     cache_dir=os.path.join(output_dir, "_composite_cache"),
+                    backend=eff_backend,
                 )
                 for v in r_res["views"]:
                     rendered_views_all.append(
@@ -6569,7 +6744,7 @@ def extract_pdf(
                 "table_count": 0,
                 "md_tables": [],
                 "table_entries": [],
-                "engine": "pymupdf_vector",
+                "engine": vector_engine_tag,
             }
             tables_extracted += _save_page_tables(output_dir, page_num, rec, page_tables)
             page_records[page_idx] = rec
@@ -6636,6 +6811,7 @@ def extract_pdf(
                         prof["profile"],
                         ocr_tile_fn=None,
                         cache_dir=os.path.join(output_dir, "_composite_cache"),
+                        backend=eff_backend,
                     )
                     tile_prep_map[p_idx] = prep
                     tiled_pages.append(p_idx)
@@ -6653,7 +6829,7 @@ def extract_pdf(
         if not doc_closed:
             doc.close()
 
-    if not has_fitz_tables:
+    if needs_pdfplumber_fallback:
         pdfplumber_pages = []
         for page_idx in selected_indices:
             rec = page_records[page_idx]
@@ -6699,20 +6875,21 @@ def extract_pdf(
                 )
                 for p_idx in whole_pages
             ]
-            max_w = max(1, min(int(workers), len(render_items)))
+            max_w = 1 if eff_backend == "apache" else max(1, min(int(workers), len(render_items)))
             batches = [
-                (pdf_path, eff_ocr_dpi, render_items[i::max_w])
+                (pdf_path, eff_ocr_dpi, render_items[i::max_w], eff_backend)
                 for i in range(max_w)
                 if render_items[i::max_w]
             ]
-            if len(batches) > 1:
+            if len(batches) > 1 and eff_backend != "apache":
                 with ThreadPoolExecutor(max_workers=len(batches)) as pool:
                     for batch_res in pool.map(_render_page_batch, batches):
                         for p_idx, out_png in batch_res:
                             whole_map[p_idx] = out_png
             else:
-                for p_idx, out_png in _render_page_batch(batches[0]):
-                    whole_map[p_idx] = out_png
+                for b in batches:
+                    for p_idx, out_png in _render_page_batch(b):
+                        whole_map[p_idx] = out_png
 
         whole_image_paths = [whole_map[p_idx] for p_idx in whole_pages]
         tile_image_paths = [
@@ -6742,7 +6919,7 @@ def extract_pdf(
                         and rec["char_count"] >= 100
                     ):
                         rec["text"] = f"{rec['text']}\n\n### Visual / Raster Zone OCR\n{v_txt}"
-                        rec["engine"] = f"pymupdf_vector+{vlm_eng}"
+                        rec["engine"] = f"{vector_engine_tag}+{vlm_eng}"
                     else:
                         rec["text"] = v_txt
                         rec["engine"] = vlm_eng
@@ -6764,6 +6941,7 @@ def extract_pdf(
                     page_records[p_idx],
                     stitched,
                     spatial_page=spatial_page_map.get(p_idx),
+                    vector_engine=vector_engine_tag,
                 )
         else:
             for p_idx in whole_pages:
@@ -6790,7 +6968,7 @@ def extract_pdf(
                         rec["text"] = (
                             f"{rec['text']}\n\n### Visual / Raster Zone OCR\n{ocr_res['text']}"
                         )
-                        rec["engine"] = f"pymupdf_vector+{ocr_res['engine']}"
+                        rec["engine"] = f"{vector_engine_tag}+{ocr_res['engine']}"
                     else:
                         rec["text"] = ocr_res["text"]
                         rec["engine"] = ocr_res["engine"]
@@ -6818,6 +6996,7 @@ def extract_pdf(
                     page_records[p_idx],
                     stitched,
                     spatial_page=spatial_page_map.get(p_idx),
+                    vector_engine=vector_engine_tag,
                 )
 
     table_merge_events = []
@@ -6890,6 +7069,7 @@ def extract_pdf(
             pages=pages_arg,
             profile=prof["profile"],
             tile_grid=tile_grid,
+            backend=eff_backend,
         )
         with open(drawing_diff_path, "w", encoding="utf-8", newline="\n") as f_diff:
             json.dump(diff_res, f_diff, indent=2, ensure_ascii=False)
@@ -6976,6 +7156,9 @@ def extract_pdf(
     elapsed_ms = round((time.time() - t_start) * 1000, 1)
     manifest_data = {
         "version": __version__,
+        "backend": binfo["backend"],
+        "backend_version": binfo["version"],
+        "engine": vector_engine_tag,
         "profile": prof["profile"],
         "input": pdf_path,
         "total_pdf_pages": total_doc_pages,
@@ -6994,6 +7177,8 @@ def extract_pdf(
     if sniper_query:
         manifest_data["sniper_query"] = sniper_query
         manifest_data["sniper_rois"] = sniper_rois
+    if binfo.get("warning"):
+        manifest_data["backend_fallback_warning"] = binfo["warning"]
     if diff_res is not None:
         manifest_data["drawing_diff_path"] = drawing_diff_path
         manifest_data["drawing_diff_summary"] = diff_res["summary"]
@@ -7003,6 +7188,9 @@ def extract_pdf(
 
     res = {
         "version": __version__,
+        "backend": binfo["backend"],
+        "backend_version": binfo["version"],
+        "engine": vector_engine_tag,
         "profile": prof["profile"],
         "pages_processed": len(selected_indices),
         "total_chars": total_chars,
@@ -7025,6 +7213,8 @@ def extract_pdf(
     if diff_res is not None:
         res["drawing_diff_path"] = drawing_diff_path
         res["drawing_diff_summary"] = diff_res["summary"]
+    if binfo.get("warning"):
+        res["backend_fallback_warning"] = binfo["warning"]
     if vlm_info:
         res["vlm"] = vlm_info
     return res
@@ -7130,16 +7320,23 @@ def extract_standalone_image(
     }
 
 
-def run_self_test(profile="nano", genomes_file=None):
+def run_self_test(profile="nano", genomes_file=None, backend="auto"):
     """Run synthetic validation suite for profiles, Stage 0, regimes, tables, and tiling."""
-    import fitz
     from PIL import Image
 
     t0 = time.perf_counter()
     prof = resolve_hardware_profile(profile)
+    binfo = resolve_pdf_backend(backend)
+    eff_backend = binfo["backend"]
     if prof["profile"] in ("nano", "edge") and "torch" in sys.modules:
         raise AssertionError(
             f"PyTorch imported unexpectedly under profile={prof['profile']!r}"
+        )
+    if eff_backend == "apache" and (
+        "fitz" in sys.modules or "pymupdf" in sys.modules
+    ):
+        raise AssertionError(
+            "PyMuPDF (fitz/pymupdf) imported unexpectedly under backend='apache'"
         )
 
     # 1. Verify Thai PUA + Sara Am + Genome Simplex invariants
@@ -7163,69 +7360,11 @@ def run_self_test(profile="nano", genomes_file=None):
     # 3. Synthetic 4-regime + borderless table + multi-layer probe test
     with tempfile.TemporaryDirectory() as tmpdir:
         syn_pdf = os.path.join(tmpdir, "self_test_suite.pdf")
-        doc = fitz.open()
-
-        # Page 1: DIGITAL_TEXT_TABLE + 3-rule booktabs table
-        p1 = doc.new_page(width=595, height=842)
-        p1.insert_text((72, 60), "Engineering Design Specification Report", fontsize=12)
-        for y in range(90, 260, 22):
-            p1.insert_text(
-                (72, y),
-                "Detailed structural foundation specification and concrete mix ratios.",
-                fontsize=10,
-            )
-        p1.insert_text((72, 290), "Table 1: Concrete Design Parameters", fontsize=10)
-        for y in (305, 325, 385):
-            p1.draw_line((72, y), (480, y), width=1.0)
-        for y, c1, c2, c3 in [
-            (320, "Grade", "f'c (MPa)", "Slump (mm)"),
-            (342, "C30/37", "30", "100"),
-            (362, "C40/50", "40", "125"),
-            (380, "C50/60", "50", "150"),
-        ]:
-            p1.insert_text((80, y), c1, fontsize=10)
-            p1.insert_text((240, y), c2, fontsize=10)
-            p1.insert_text((390, y), c3, fontsize=10)
-
-        # Page 2: VECTOR_CAD_DRAWING (Arch D sheet with scattered callouts + vector geometry)
-        p2 = doc.new_page(width=1728, height=2592)
-        for i in range(180):
-            x = 120 + (i % 15) * 95
-            y = 140 + (i // 15) * 180
-            p2.draw_rect(fitz.Rect(x, y, x + 70, y + 70))
-            p2.draw_line((100, y), (1600, y), width=0.5)
-        for gx, lbl in [(200, "A"), (600, "B"), (1000, "C"), (1400, "D")]:
-            p2.insert_text((gx, 80), f"GRID {lbl}", fontsize=14)
-        for gy, lbl in [(300, "1"), (900, "2"), (1500, "3"), (2100, "4")]:
-            p2.insert_text((60, gy), f"AX-{lbl}", fontsize=14)
-        p2.insert_text((1350, 2420), "SHEET M-101 SCALE 1:100 REV 02", fontsize=14)
-
-        # Page 3: RASTER_DRAWING_OR_MAP (full-page raster image, 0 text)
-        p3 = doc.new_page(width=1190, height=842)
         rast_p3 = os.path.join(tmpdir, "raster_map.png")
         Image.new("RGB", (2400, 1700), (235, 242, 238)).save(rast_p3)
-        p3.insert_image(p3.rect, filename=rast_p3)
-
-        # Page 4: HYBRID_COMPOSITE_DRAWING (A1 raster map + borderless sidebar table)
-        p4 = doc.new_page(width=2384, height=1684)
         rast_p4 = os.path.join(tmpdir, "hybrid_map.png")
         Image.new("RGB", (2200, 1600), (220, 232, 224)).save(rast_p4)
-        p4.insert_image(fitz.Rect(0, 0, 1680, 1684), filename=rast_p4)
-        sidebar_rows = [
-            (1220, ["Category", "Area", "Share"]),
-            (1265, ["Green Park", "255", "43.97%"]),
-            (1310, ["Waste Plant", "179", "30.86%"]),
-            (1355, ["Operations", "95", "16.38%"]),
-            (1400, ["Buffer Zone", "51", "8.79%"]),
-            (1445, ["Total", "580", "100%"]),
-        ]
-        for y, cols in sidebar_rows:
-            p4.insert_text((1700, y), cols[0], fontsize=18)
-            p4.insert_text((2040, y), cols[1], fontsize=18)
-            p4.insert_text((2200, y), cols[2], fontsize=18)
-
-        doc.save(syn_pdf)
-        doc.close()
+        _PDF_WRITER_STDLIB_MOD.build_self_test_pdf(syn_pdf, rast_p3, rast_p4)
 
         out_dir = os.path.join(tmpdir, "out")
         res = extract_pdf(
@@ -7236,6 +7375,7 @@ def run_self_test(profile="nano", genomes_file=None):
             genomes_file=genomes_file,
             drawing_index=True,
             render_mode="overview",
+            backend=eff_backend,
         )
         assert res["tables_extracted"] >= 2, f"Expected >=2 tables, got {res}"
         with open(res["manifest_path"], "r", encoding="utf-8") as fm:
@@ -7260,6 +7400,7 @@ def run_self_test(profile="nano", genomes_file=None):
                 render_mode=rmode,
                 profile=prof["profile"],
                 out_path=os.path.join(tmpdir, f"rv_{rmode}"),
+                backend=eff_backend,
                 **kw,
             )
             assert rv["views"], f"No views returned for {rmode}"
@@ -7268,7 +7409,7 @@ def run_self_test(profile="nano", genomes_file=None):
 
         # Verify Stage 0 zero-hang guard on mock >10 image page
         class _MockPage:
-            rect = fitz.Rect(0, 0, 2384, 1684)
+            rect = Rect(0, 0, 2384, 1684)
 
             def get_images(self, full=False):
                 return [(i, 0, 9933, 7017, 8) for i in range(163)]
@@ -7328,9 +7469,18 @@ def run_self_test(profile="nano", genomes_file=None):
             f"PyTorch imported during self-test under profile={prof['profile']!r}"
         )
 
+    if eff_backend == "apache" and (
+        "fitz" in sys.modules or "pymupdf" in sys.modules
+    ):
+        raise AssertionError(
+            "PyMuPDF (fitz/pymupdf) imported during self-test under backend='apache'"
+        )
+
     return {
         "status": "self_test_passed",
         "version": __version__,
+        "backend": eff_backend,
+        "backend_version": binfo["version"],
         "profile": prof["profile"],
         "torch_loaded": "torch" in sys.modules,
         "regimes_verified": list(XOCR_REGIMES),
@@ -7343,7 +7493,7 @@ def main():
     if sys.stdout and hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(
-        description="XOCR v2.4.0 — 5-Profile PDF, CAD Drawing & Table AI Engine"
+        description="XOCR v3.0.0 — 5-Profile PDF, CAD Drawing & Table AI Engine"
     )
     parser.add_argument(
         "input_path", nargs="?", help="Path to target PDF or image file"
@@ -7369,6 +7519,12 @@ def main():
         choices=list(XOCR_PROFILES),
         default="auto",
         help="Hardware envelope profile (default: auto)",
+    )
+    parser.add_argument(
+        "--backend",
+        choices=list(XOCR_BACKENDS),
+        default="auto",
+        help="PDF parsing backend: auto (Apache pypdfium2 preferred), apache, or pymupdf",
     )
     parser.add_argument(
         "--genomes-file",
@@ -7487,7 +7643,9 @@ def main():
     if args.self_test:
         try:
             st_res = run_self_test(
-                profile=args.profile, genomes_file=args.genomes_file
+                profile=args.profile,
+                genomes_file=args.genomes_file,
+                backend=args.backend,
             )
             print(json.dumps(st_res, ensure_ascii=False))
             sys.exit(0)
@@ -7533,6 +7691,7 @@ def main():
     summary = {
         "status": "success",
         "version": __version__,
+        "backend": args.backend,
         "input": input_path,
         "output_dir": output_dir,
         "mode": args.mode,
@@ -7564,6 +7723,7 @@ def main():
                 xlaya_bridge=args.xlaya_bridge,
                 diff_with=diff_with_path,
                 stitch_tables=not args.no_stitch_tables,
+                backend=args.backend,
             )
             summary.update(pdf_res)
         else:
@@ -7575,7 +7735,7 @@ def main():
                 profile=args.profile,
             )
             summary.update(img_res)
-    except (ValueError, FileNotFoundError) as exc:
+    except (ValueError, FileNotFoundError, RuntimeError) as exc:
         err = {"status": "error", "message": str(exc)}
         print(json.dumps(err, ensure_ascii=False))
         sys.exit(1)
