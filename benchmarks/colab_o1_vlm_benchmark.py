@@ -92,10 +92,11 @@ def _release_vllm_vram(llm=None, opened_imgs=()) -> None:
 
 
 def _format_qwen_vl_prompt(prompt_txt: str) -> str:
-    """Wrap raw user text in Qwen2-VL / Qwen2.5-VL chat template with image placeholder."""
+    """Wrap raw user text in official Qwen2-VL / Qwen2.5-VL chat template with image placeholder."""
     if "<|image_pad|>" in prompt_txt:
         return prompt_txt
     return (
+        "<|im_start|>system\nYou are a helpful assistant.<|im_end|>\n"
         "<|im_start|>user\n<|vision_start|><|image_pad|><|vision_end|>"
         f"{prompt_txt}<|im_end|>\n<|im_start|>assistant\n"
     )
@@ -215,7 +216,11 @@ def run_vllm_continuous_batch(
             if torch.cuda.is_available()
             else 80.0
         )
-        kv_dtype = "fp8" if (cc_maj > 8 or (cc_maj == 8 and cc_min >= 9)) else "auto"
+        # Default to native BF16/FP16 KV cache ("auto"): unscaled kv_cache_dtype="fp8"
+        # corrupts Qwen2.5-VL multimodal attention without calibrated KV scales.
+        req_kv = os.environ.get("XOCR_VLLM_KV_CACHE_DTYPE", "auto").strip().lower()
+        can_fp8 = cc_maj > 8 or (cc_maj == 8 and cc_min >= 9)
+        kv_dtype = "fp8" if (req_kv == "fp8" and can_fp8) else "auto"
         is_compact_vram = vram_gb < 30.0
         eff_max_px = min(int(max_pixels), 786_432) if is_compact_vram else int(max_pixels)
         llm_kw = {
@@ -226,12 +231,14 @@ def run_vllm_continuous_batch(
             "max_model_len": 4096 if is_compact_vram else 8192,
             "gpu_memory_utilization": 0.92 if is_compact_vram else 0.90,
         }
+        if kv_dtype == "fp8":
+            llm_kw["calculate_kv_scales"] = True
         if is_compact_vram:
-            llm_kw["max_num_seqs"] = 32
+            llm_kw["max_num_seqs"] = 16
             llm_kw["enforce_eager"] = True
         t0 = time.perf_counter()
         llm = LLM(**llm_kw)
-        sampling = SamplingParams(temperature=0.0, max_tokens=2048)
+        sampling = SamplingParams(temperature=0.0, max_tokens=2048, repetition_penalty=1.05)
         texts = []
         step = max(1, min(int(chunk_size), 64) if is_compact_vram else int(chunk_size))
         for start in range(0, len(prompts), step):
