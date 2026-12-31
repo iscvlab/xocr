@@ -228,19 +228,20 @@ def run_vllm_continuous_batch(
             "dtype": "float16" if is_awq else "bfloat16",
             "kv_cache_dtype": kv_dtype,
             "mm_processor_kwargs": {"max_pixels": eff_max_px},
-            "max_model_len": 4096 if is_compact_vram else 8192,
+            "max_model_len": 4096 if (is_compact_vram or is_awq) else 8192,
             "gpu_memory_utilization": 0.92 if is_compact_vram else 0.90,
         }
         if kv_dtype == "fp8":
             llm_kw["calculate_kv_scales"] = True
-        if is_compact_vram:
+        if is_compact_vram or is_awq:
             llm_kw["max_num_seqs"] = 16
+        if is_compact_vram:
             llm_kw["enforce_eager"] = True
         t0 = time.perf_counter()
         llm = LLM(**llm_kw)
         sampling = SamplingParams(temperature=0.0, max_tokens=2048, repetition_penalty=1.05)
         texts = []
-        step = max(1, min(int(chunk_size), 64) if is_compact_vram else int(chunk_size))
+        step = max(1, min(int(chunk_size), 64) if (is_compact_vram or is_awq) else int(chunk_size))
         for start in range(0, len(prompts), step):
             batch_items = prompts[start:start + step]
             vllm_inputs = []
@@ -341,12 +342,23 @@ def calibrate_cu_and_run_72b(
     )
     total_cu = round(spent + probe_cu + (float(rest_res["elapsed_s"]) / 3600.0) * rate, 3)
     assert total_cu <= MAX_CU_CAP, f"Projected CU {total_cu} exceeded cap {MAX_CU_CAP}"
+    all_prompts = omnidoc_prompts[:probe_n] + selected
+    all_texts = list(probe_res.get("texts") or []) + list(rest_res.get("texts") or [])
+    eval_metrics = _compute_text_metrics(all_texts, all_prompts) if all_texts else {}
+    preds_gz = None
+    if all_texts and any((t or "").strip() for t in all_texts):
+        try:
+            preds_gz = str(save_predictions_gz("qwen25_vl_72b_awq", all_prompts, all_texts))
+        except Exception:  # nosec B110
+            preds_gz = None
     return {
         "mode": mode,
         "probe_cu": round(probe_cu, 4),
         "load_reserve_cu": round(load_cu, 4),
         "total_cu": total_cu,
         "pages_evaluated": probe_res["count"] + rest_res["count"],
+        **eval_metrics,
+        **({"preds_gz": preds_gz} if preds_gz else {}),
     }
 
 
