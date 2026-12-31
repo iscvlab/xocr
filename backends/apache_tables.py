@@ -1,7 +1,10 @@
 """Pure-Python Apache-2.0 vector-grid and 3-rule booktabs table extractor."""
 
 import re
+import sys
 from typing import Any, Callable, Union
+
+sys.dont_write_bytecode = True
 
 
 _CAPTION_RE = re.compile(

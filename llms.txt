@@ -1,4 +1,4 @@
-# XOCR (iscvlab/xocr) — v3.0.0
+# XOCR (iscvlab/xocr) — v3.0.1
 
 > Hybrid Document AI, pluggable commercial-clean Apache PDFium (`pypdfium2` + `apache_tables.py` + optional `pdfminer.six`/`pypdf`, `--backend auto|apache|pymupdf`) & optional PyMuPDF vector/booktabs/aligned table surgery, 6-gate multi-page table stitching (`stitch_multipage_tables`), deterministic CAD grid-bubble axes (`extract_grid_axes`, `resolve_grid_ref`), cross-sheet callout graphs (`extract_sheet_callouts`, `build_callout_graph`), drawing revision diffs (`diff_pdf_drawings`), faux-bold & Thai PUA (`U+F700..U+F71A`)/Sara-Am normalizer, rotated/SHX CAD regime router (`v3.0.0`), adaptive single-composite canvas tiling, `<10 ms` `A1..D4` ROI sniper, Thai RapidOCR guard, and 4-tier local OCR CLI engine (`Typhoon-OCR v1.5`, `Baidu Unlimited-OCR-2`, `Tesseract`, and `EasyOCR`).
 
@@ -11,4 +11,5 @@
 - [benchmarks/run_open_aec_benchmark.py](benchmarks/run_open_aec_benchmark.py): Open AEC/EIA & multi-sheet CAD benchmark suite (external `XOCR_BENCH_DIR`, `license_manifest.json` provenance, `--baselines`, `--smoke N`).
 - [benchmarks/TYPHOON_OCR_UPGRADE_BENCHMARK.md](benchmarks/TYPHOON_OCR_UPGRADE_BENCHMARK.md): Reproducible latency and accuracy benchmarks, including upstream PR #15 to `scb-10x/typhoon-ocr` and upstream Rust port PR #2925 to `xerj-org/xerj` (`extract/pdf.rs`).
 - [CONTRIBUTING.md](CONTRIBUTING.md): Mandatory Individual & Corporate Contributor License Agreement (CLA) and PR hygiene rules (`python -B -m pytest -p no:cacheprovider`, `flake8`, LF, zero private PDFs/paths).
+- [CITATION.cff](CITATION.cff) & [.zenodo.json](.zenodo.json): Machine-readable CFF v1.2.0 and Zenodo/ORCID (`0009-0006-4143-3162`) archival citation metadata.
 - [NOTICE](NOTICE) & [LICENSE](LICENSE): Dual-license terms (`AGPL-3.0-or-later` OR Commercial License from ISCV | Isocurve Research Lab / Napat Phasundhiae; prior tags `<= v2.4.0` remain irrevocably MIT) plus third-party attributions (`pypdfium2`, `pdfminer.six`, `pypdf`, `Pillow`, optional `PyMuPDF`, `typhoon-ocr`, `RapidOCR`, `EasyOCR`, `pytesseract`, `Unlimited-OCR`).

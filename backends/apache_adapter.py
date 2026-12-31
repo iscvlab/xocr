@@ -2,11 +2,14 @@
 
 import ctypes
 import math
+import sys
 import threading
 import unicodedata
 from typing import Any, Sequence, Union
 
-from .types import PixmapData, Point, Rect
+sys.dont_write_bytecode = True
+
+from .types import PixmapData, Point, Rect  # noqa: E402
 
 _PDFIUM_LOCK = threading.Lock()
 _IDENTITY_CTM = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)

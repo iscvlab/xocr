@@ -4,7 +4,7 @@ description: >
   Fast Apache PDFium (pypdfium2) & optional PyMuPDF vector/booktabs/aligned table extractor, 6-gate table stitcher, CAD grid-bubble & callout graph parser, drawing diff, adaptive tiled OCR, A1..D4 sniper & 5-profile VLM engine (/xocr). Use when extracting PDFs, tables, or architectural drawings. Do NOT use for plain CSV/text or native DWG/DXF (/cad).
 ---
 
-# XOCR Document, Table & Spatial Drawing Engine (`/xocr` v3.0.0)
+# XOCR Document, Table & Spatial Drawing Engine (`/xocr` v3.0.1)
 
 High-throughput, zero-corruption PDF, table & architectural drawing extraction engine (`/xocr`, aliases `/ocr`, `/unlimited-ocr`) engineered for **commercial-clean Apache PDFium parsing (`--backend auto|apache|pymupdf`)**, **zero-hang Stage 0 probing**, **5-profile execution (`auto`/`nano`/`edge`/`workstation`/`max`; CPU-safe zero-torch under `nano`/`edge`)**, **faux-bold & Thai glyph fidelity**, **CAD grid-bubble & callout graphs**, **drawing revision diffs**, **6-gate multi-page table stitching**, and **canonical `A1..D4` tiled OCR + `<10 ms` ROI sniping**.
 

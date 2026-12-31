@@ -3,8 +3,11 @@
 import io
 import math
 import os
+import sys
 import zlib
 from typing import Any, Sequence, Union
+
+sys.dont_write_bytecode = True
 
 
 def _pdf_escape(text: str) -> bytes:

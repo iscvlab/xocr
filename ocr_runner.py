@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""High-speed, zero-corruption PDF, CAD Drawing & Image OCR engine for /xocr (v3.0.0).
+"""High-speed, zero-corruption PDF, CAD Drawing & Image OCR engine for /xocr (v3.0.1).
 
 Features:
 1. 5-Profile Hardware Architecture (`--profile auto|nano|edge|workstation|max`)
@@ -47,7 +47,7 @@ import time
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 
-__version__ = "3.0.0"
+__version__ = "3.0.1"
 
 sys.dont_write_bytecode = True
 warnings.filterwarnings("ignore", category=UserWarning)
@@ -7493,7 +7493,7 @@ def main():
     if sys.stdout and hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(
-        description="XOCR v3.0.0 — 5-Profile PDF, CAD Drawing & Table AI Engine"
+        description="XOCR v3.0.1 — 5-Profile PDF, CAD Drawing & Table AI Engine"
     )
     parser.add_argument(
         "input_path", nargs="?", help="Path to target PDF or image file"

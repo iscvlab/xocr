@@ -5,7 +5,9 @@ import importlib.util
 import sys
 from typing import Any, Protocol
 
-from .types import PdfDocHandle, PdfPageHandle, PixmapData, Point, Rect
+sys.dont_write_bytecode = True
+
+from .types import PdfDocHandle, PdfPageHandle, PixmapData, Point, Rect  # noqa: E402
 
 BACKEND_NAMES = ("auto", "apache", "pymupdf")
 

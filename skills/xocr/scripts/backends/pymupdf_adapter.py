@@ -1,8 +1,11 @@
 """Lazy PyMuPDF (fitz) adapter implementing PdfDocHandle and PdfPageHandle."""
 
+import sys
 from typing import Any, Sequence, Union
 
-from .types import PixmapData, Point, Rect
+sys.dont_write_bytecode = True
+
+from .types import PixmapData, Point, Rect  # noqa: E402
 
 
 def _norm_clip(clip: Union[Rect, Sequence[float], None], fitz_mod: Any) -> Any:

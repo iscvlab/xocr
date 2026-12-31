@@ -1,7 +1,10 @@
 """Shared geometry, raster, and handle protocols for XOCR PDF backends."""
 
 from dataclasses import dataclass
+import sys
 from typing import Any, Iterator, Protocol, Sequence, Union, runtime_checkable
+
+sys.dont_write_bytecode = True
 
 
 class Point:

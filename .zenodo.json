@@ -1,0 +1,33 @@
+{
+  "upload_type": "software",
+  "title": "XOCR: High-Speed Hybrid Document AI, Commercial-Clean Apache PDFium Backend, Spatial CAD Drawing Router, Table Surgery & Local VLM Engine",
+  "creators": [
+    {
+      "name": "Phasundhiae, Napat",
+      "affiliation": "ISCV | Isocurve Research Lab",
+      "orcid": "0009-0006-4143-3162"
+    }
+  ],
+  "description": "High-throughput hybrid Document AI, spatial CAD drawing router, and table extraction engine supporting a commercial-clean Apache PDFium (pypdfium2) vector backend (--backend auto|apache|pymupdf) with zero PyMuPDF/fitz imports under --backend apache, zero-PyTorch CPU profiles (nano/edge), 4-regime split-conformal routing, deterministic CAD grid-bubble axes, cross-sheet callout graphs, revision diffs, 6-gate multi-page table stitching, Thai PUA/Sara-Am normalization, and reproducible cross-lingual VLM benchmarks across Open AEC, OmniDocBench, and ThaiOCRBench. Dual-licensed under GNU AGPL-3.0-or-later or Commercial License (ISCV | Isocurve Research Lab).",
+  "license": "AGPL-3.0-or-later",
+  "access_right": "open",
+  "keywords": [
+    "Document AI",
+    "OCR",
+    "PDFium",
+    "pypdfium2",
+    "CAD Drawing Analysis",
+    "Table Extraction",
+    "Thai OCR",
+    "Vision-Language Models",
+    "Conformal Prediction",
+    "AI Agent Skill"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/iscvlab/xocr",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}
