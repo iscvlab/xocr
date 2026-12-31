@@ -4,6 +4,14 @@ type: software
 title: "XOCR: High-Speed Hybrid Document AI, Commercial-Clean Apache PDFium Backend, Spatial CAD Drawing Router, Table Surgery & Local VLM Engine"
 version: "3.0.1"
 date-released: "2026-12-31"
+doi: "10.5281/zenodo.25835661"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25835661"
+    description: "Zenodo Concept DOI (all versions of XOCR)"
+  - type: doi
+    value: "10.5281/zenodo.25835662"
+    description: "Zenodo Version DOI for v3.0.1"
 license: AGPL-3.0-or-later
 authors:
   - family-names: "Phasundhiae"

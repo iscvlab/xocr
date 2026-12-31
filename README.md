@@ -1,6 +1,7 @@
 # XOCR (`/xocr`) - High-Speed Hybrid Document AI, Spatial CAD Drawing Router, Table Surgery & Local VLM Engine
 
 [![Version](https://img.shields.io/badge/Release-v3.0.1-121417?style=flat-square)](https://github.com/iscvlab/xocr)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25835661.svg)](https://doi.org/10.5281/zenodo.25835661)
 [![License: AGPL-3.0-or-later | Commercial](https://img.shields.io/badge/License-AGPL--3.0--or--later%20%7C%20Commercial-059669?style=flat-square)](./LICENSE)
 [![Speed](https://img.shields.io/badge/Vector%20Speed-~97%20ms%2Fpage-D97706?style=flat-square)](#2-empirical-3-axis-benchmarks)
 [![Thai VLM](https://img.shields.io/badge/Thai%20VLM-scb10x%2Ftyphoon--ocr1.5--2b%20%26%203b--qat-059669?style=flat-square)](https://huggingface.co/typhoon-ai/typhoon-ocr1.5-2b)
@@ -452,7 +453,7 @@ XOCR **`v3.0.0+`** is dual-licensed by **[ISCV | Isocurve Research Lab (`@iscvla
 
 ### Citation & Upstream Academic Citations
 
-For citing **XOCR** directly in academic manuscripts or software workflows, see **[`CITATION.cff`](./CITATION.cff)** (ORCID [`0009-0006-4143-3162`](https://orcid.org/0009-0006-4143-3162), `ISCV | Isocurve Research Lab`). If you use these VLM backends in academic work, please also cite the upstream papers:
+For citing **XOCR** directly in academic manuscripts or software workflows, see **[`CITATION.cff`](./CITATION.cff)** — Zenodo Concept DOI **[`10.5281/zenodo.25835661`](https://doi.org/10.5281/zenodo.25835661)** (`v3.0.1` Version DOI **[`10.5281/zenodo.25835662`](https://zenodo.org/records/25835662)**, ORCID [`0009-0006-4143-3162`](https://orcid.org/0009-0006-4143-3162), `ISCV | Isocurve Research Lab`). If you use these VLM backends in academic work, please also cite the upstream papers:
 
 ```bibtex
 @article{typhoonocr15_2026,
