@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="520" viewBox="0 0 1240 520" role="img" aria-label="Fig. 3. ThaiOCRBench 4x25 Breakdown and Controlled L4 FP8 KV-Cache Ablation">
+<defs>
+  <marker id="arr-navy" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#1e3a5f"/></marker>
+  <marker id="arr-slate" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#334155"/></marker>
+  <marker id="arr-muted" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8"/></marker>
+  <marker id="arr-crimson" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#b91c1c"/></marker>
+</defs>
+<rect x="0" y="0" width="1240" height="520" fill="#ffffff"/>
+<text x="24.0" y="34.0" font-family="Georgia, 'Times New Roman', serif" font-size="17.0" font-weight="700" font-style="normal" fill="#0f172a" text-anchor="start">Fig. 3.  ThaiOCRBench Task-Level Breakdown (4×25) &amp; Controlled Same-GPU vLLM KV-Cache Ablation</text>
+<text x="24.0" y="56.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.3" font-weight="400" font-style="normal" fill="#475569" text-anchor="start">(a) Specialized 2B Thai VLM beats 3.5×-larger 7B VLM across every task; (b) Unscaled FP8 KV cache triggers -51.1 pt multimodal collapse on NVIDIA L4.</text>
+<text x="24.0" y="96.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" font-style="normal" fill="#0f172a" text-anchor="start">(a) ThaiOCRBench N=100 Breakdown (+Δ vs. Qwen2.5-VL-7B)</text>
+<rect x="24.0" y="109.0" width="13.0" height="10.0" fill="#1e3a5f" stroke="#0f172a" stroke-width="0.5"/>
+<text x="42.0" y="118.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="400" font-style="normal" fill="#334155" text-anchor="start">typhoon-ocr1.5-2b (2B, 0 CU)</text>
+<rect x="228.0" y="109.0" width="13.0" height="10.0" fill="#475569" stroke="#0f172a" stroke-width="0.5"/>
+<text x="246.0" y="118.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="400" font-style="normal" fill="#334155" text-anchor="start">Qwen2.5-VL-7B (7B, A100 BF16)</text>
+<rect x="444.0" y="109.0" width="13.0" height="10.0" fill="#cbd5e1" stroke="#0f172a" stroke-width="0.5"/>
+<text x="462.0" y="118.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="400" font-style="normal" fill="#334155" text-anchor="start">MinerU2.5-1.2B (1.2B)</text>
+<line x1="152.0" y1="152.0" x2="152.0" y2="446.0" stroke="#334155" stroke-width="1.0"/>
+<text x="152.0" y="465.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.2" font-weight="400" font-style="normal" fill="#475569" text-anchor="middle">0%</text>
+<line x1="228.4" y1="152.0" x2="228.4" y2="446.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="228.4" y="465.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.2" font-weight="400" font-style="normal" fill="#475569" text-anchor="middle">20%</text>
+<line x1="304.8" y1="152.0" x2="304.8" y2="446.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="304.8" y="465.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.2" font-weight="400" font-style="normal" fill="#475569" text-anchor="middle">40%</text>
+<line x1="381.2" y1="152.0" x2="381.2" y2="446.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="381.2" y="465.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.2" font-weight="400" font-style="normal" fill="#475569" text-anchor="middle">60%</text>
+<line x1="457.6" y1="152.0" x2="457.6" y2="446.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="457.6" y="465.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.2" font-weight="400" font-style="normal" fill="#475569" text-anchor="middle">80%</text>
+<line x1="534.0" y1="152.0" x2="534.0" y2="446.0" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="534.0" y="465.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.2" font-weight="400" font-style="normal" fill="#475569" text-anchor="middle">100%</text>
+<line x1="152.0" y1="446.0" x2="618.0" y2="446.0" stroke="#334155" stroke-width="1.0"/>
+<text x="385.0" y="488.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="400" font-style="normal" fill="#0f172a" text-anchor="middle">Combined Score: (EditSim + Trigram F1) / 2 (%)</text>
+<text x="142.0" y="190.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="600" font-style="normal" fill="#0f172a" text-anchor="end">Full-page OCR</text>
+<text x="142.0" y="204.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.6" font-weight="400" font-style="normal" fill="#475569" text-anchor="end">(N=25)</text>
+<rect x="152.0" y="164.2" width="351.0" height="16.5" fill="#1e3a5f" stroke="#0f172a" stroke-width="0.55"/>
+<text x="509.0" y="176.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.8" font-weight="700" font-style="normal" fill="#1e3a5f" text-anchor="start">91.9% (+30.9)</text>
+<rect x="152.0" y="183.8" width="232.8" height="16.5" fill="#475569" stroke="#0f172a" stroke-width="0.55"/>
+<text x="390.8" y="195.5" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.4" font-weight="400" font-style="normal" fill="#334155" text-anchor="start">61.0%</text>
+<rect x="152.0" y="203.2" width="38.1" height="16.5" fill="#cbd5e1" stroke="#475569" stroke-width="0.55"/>
+<text x="196.1" y="215.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.4" font-weight="400" font-style="normal" fill="#334155" text-anchor="start">10.0%</text>
+<text x="142.0" y="262.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="600" font-style="normal" fill="#0f172a" text-anchor="end">Document parsing</text>
+<text x="142.0" y="276.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.6" font-weight="400" font-style="normal" fill="#475569" text-anchor="end">(N=25)</text>
+<rect x="152.0" y="236.2" width="304.6" height="16.5" fill="#1e3a5f" stroke="#0f172a" stroke-width="0.55"/>
+<text x="462.6" y="248.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.8" font-weight="700" font-style="normal" fill="#1e3a5f" text-anchor="start">79.7% (+12.8)</text>
+<rect x="152.0" y="255.8" width="255.8" height="16.5" fill="#475569" stroke="#0f172a" stroke-width="0.55"/>
+<text x="413.8" y="267.5" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.4" font-weight="400" font-style="normal" fill="#334155" text-anchor="start">67.0%</text>
+<rect x="152.0" y="275.2" width="45.5" height="16.5" fill="#cbd5e1" stroke="#475569" stroke-width="0.55"/>
+<text x="203.5" y="287.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.4" font-weight="400" font-style="normal" fill="#334155" text-anchor="start">11.9%</text>
+<text x="142.0" y="334.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="600" font-style="normal" fill="#0f172a" text-anchor="end">Table parsing</text>
+<text x="142.0" y="348.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.6" font-weight="400" font-style="normal" fill="#475569" text-anchor="end">(N=25)</text>
+<rect x="152.0" y="308.2" width="218.1" height="16.5" fill="#1e3a5f" stroke="#0f172a" stroke-width="0.55"/>
+<text x="376.1" y="320.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.8" font-weight="700" font-style="normal" fill="#1e3a5f" text-anchor="start">57.1% (+19.8)</text>
+<rect x="152.0" y="327.8" width="142.7" height="16.5" fill="#475569" stroke="#0f172a" stroke-width="0.55"/>
+<text x="300.7" y="339.5" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.4" font-weight="400" font-style="normal" fill="#334155" text-anchor="start">37.4%</text>
+<rect x="152.0" y="347.2" width="88.0" height="16.5" fill="#cbd5e1" stroke="#475569" stroke-width="0.55"/>
+<text x="246.0" y="359.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.4" font-weight="400" font-style="normal" fill="#334155" text-anchor="start">23.0%</text>
+<text x="142.0" y="406.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.8" font-weight="600" font-style="normal" fill="#0f172a" text-anchor="end">Handwritten</text>
+<text x="142.0" y="420.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.6" font-weight="400" font-style="normal" fill="#475569" text-anchor="end">(N=25)</text>
+<rect x="152.0" y="380.2" width="193.7" height="16.5" fill="#1e3a5f" stroke="#0f172a" stroke-width="0.55"/>
+<text x="351.7" y="392.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.8" font-weight="700" font-style="normal" fill="#1e3a5f" text-anchor="start">50.7% (+26.9)</text>
+<rect x="152.0" y="399.8" width="90.9" height="16.5" fill="#475569" stroke="#0f172a" stroke-width="0.55"/>
+<text x="248.9" y="411.5" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.4" font-weight="400" font-style="normal" fill="#334155" text-anchor="start">23.8%</text>
+<rect x="152.0" y="419.2" width="2.9" height="16.5" fill="#cbd5e1" stroke="#475569" stroke-width="0.55"/>
+<text x="160.9" y="431.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.4" font-weight="400" font-style="normal" fill="#334155" text-anchor="start">0.8%</text>
+<text x="720.0" y="96.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13.0" font-weight="700" font-style="normal" fill="#0f172a" text-anchor="start">(b) Controlled Same-GPU KV-Cache Ablation (Qwen2.5-VL-7B)</text>
+<rect x="720.0" y="108.0" width="13.0" height="10.0" fill="#b91c1c" stroke="#0f172a" stroke-width="0.5"/>
+<text x="738.0" y="117.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="400" font-style="normal" fill="#334155" text-anchor="start">Unscaled kv_cache_dtype=&quot;fp8&quot; (L4 22 GB)</text>
+<rect x="986.0" y="108.0" width="13.0" height="10.0" fill="#1e3a5f" stroke="#0f172a" stroke-width="0.5"/>
+<text x="1004.0" y="117.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="400" font-style="normal" fill="#334155" text-anchor="start">Lossless &quot;auto&quot; BF16 (same L4)</text>
+<polygon points="726.0,128 732.0,134 726.0,140 720.0,134" fill="#ffffff" stroke="#0f172a" stroke-width="1.3"/>
+<text x="738.0" y="138.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="400" font-style="normal" fill="#334155" text-anchor="start">A100-80GB Lossless BF16 Reference (1,020p full-res)</text>
+<line x1="720.0" y1="446.0" x2="1212.0" y2="446.0" stroke="#334155" stroke-width="1.0"/>
+<text x="712.0" y="450.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.2" font-weight="400" font-style="normal" fill="#475569" text-anchor="end">0%</text>
+<line x1="720.0" y1="370.6" x2="1212.0" y2="370.6" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="712.0" y="374.6" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.2" font-weight="400" font-style="normal" fill="#475569" text-anchor="end">20%</text>
+<line x1="720.0" y1="295.2" x2="1212.0" y2="295.2" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="712.0" y="299.2" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.2" font-weight="400" font-style="normal" fill="#475569" text-anchor="end">40%</text>
+<line x1="720.0" y1="219.8" x2="1212.0" y2="219.8" stroke="#e2e8f0" stroke-width="0.7"/>
+<text x="712.0" y="223.8" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.2" font-weight="400" font-style="normal" fill="#475569" text-anchor="end">60%</text>
+<line x1="720.0" y1="152.0" x2="720.0" y2="446.0" stroke="#334155" stroke-width="1.0"/>
+<text x="668" y="299.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.2" fill="#0f172a" text-anchor="middle" transform="rotate(-90 668 299.0)">Combined Accuracy (%)</text>
+<rect x="757.0" y="428.6" width="46.0" height="17.4" fill="#b91c1c" stroke="#0f172a" stroke-width="0.6"/>
+<rect x="813.0" y="235.9" width="46.0" height="210.1" fill="#1e3a5f" stroke="#0f172a" stroke-width="0.6"/>
+<polygon points="836.0,220.1 842.0,226.1 836.0,232.1 830.0,226.1" fill="#ffffff" stroke="#0f172a" stroke-width="1.4"/>
+<text x="780.0" y="421.6" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.2" font-weight="700" font-style="normal" fill="#b91c1c" text-anchor="middle">4.6%</text>
+<text x="836.0" y="216.1" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="700" font-style="normal" fill="#1e3a5f" text-anchor="middle">55.8%</text>
+<rect x="753.0" y="378.6" width="54.0" height="17.0" fill="#ffffff" stroke="#1e3a5f" stroke-width="0.75" rx="1.5"/>
+<text x="780.0" y="390.6" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.6" font-weight="700" font-style="normal" fill="#1e3a5f" text-anchor="middle">+51.1 pts</text>
+<polyline points="780.0,378.6 780.0,245.9 808.0,245.9" fill="none" stroke="#1e3a5f" stroke-width="0.95" marker-end="url(#arr-navy)"/>
+<text x="808.0" y="466.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="600" font-style="normal" fill="#0f172a" text-anchor="middle">Overall</text>
+<text x="808.0" y="481.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="400" font-style="normal" fill="#475569" text-anchor="middle">Combined</text>
+<rect x="919.0" y="429.9" width="46.0" height="16.1" fill="#b91c1c" stroke="#0f172a" stroke-width="0.6"/>
+<rect x="975.0" y="214.1" width="46.0" height="231.9" fill="#1e3a5f" stroke="#0f172a" stroke-width="0.6"/>
+<polygon points="998.0,217.7 1004.0,223.7 998.0,229.7 992.0,223.7" fill="#ffffff" stroke="#0f172a" stroke-width="1.4"/>
+<text x="942.0" y="422.9" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.2" font-weight="700" font-style="normal" fill="#b91c1c" text-anchor="middle">4.3%</text>
+<text x="998.0" y="204.1" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="700" font-style="normal" fill="#1e3a5f" text-anchor="middle">61.5%</text>
+<rect x="915.0" y="379.9" width="54.0" height="17.0" fill="#ffffff" stroke="#1e3a5f" stroke-width="0.75" rx="1.5"/>
+<text x="942.0" y="391.9" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.6" font-weight="700" font-style="normal" fill="#1e3a5f" text-anchor="middle">+57.3 pts</text>
+<polyline points="942.0,379.9 942.0,224.1 970.0,224.1" fill="none" stroke="#1e3a5f" stroke-width="0.95" marker-end="url(#arr-navy)"/>
+<text x="970.0" y="466.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="600" font-style="normal" fill="#0f172a" text-anchor="middle">OmniDocBench</text>
+<text x="970.0" y="481.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="400" font-style="normal" fill="#475569" text-anchor="middle">(EN/ZH)</text>
+<rect x="1081.0" y="394.7" width="46.0" height="51.3" fill="#b91c1c" stroke="#0f172a" stroke-width="0.6"/>
+<rect x="1137.0" y="291.5" width="46.0" height="154.5" fill="#1e3a5f" stroke="#0f172a" stroke-width="0.6"/>
+<polygon points="1160.0,281.8 1166.0,287.8 1160.0,293.8 1154.0,287.8" fill="#ffffff" stroke="#0f172a" stroke-width="1.4"/>
+<text x="1104.0" y="387.7" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.2" font-weight="700" font-style="normal" fill="#b91c1c" text-anchor="middle">13.6%</text>
+<text x="1160.0" y="277.8" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.4" font-weight="700" font-style="normal" fill="#1e3a5f" text-anchor="middle">41.0%</text>
+<rect x="1077.0" y="344.7" width="54.0" height="17.0" fill="#ffffff" stroke="#1e3a5f" stroke-width="0.75" rx="1.5"/>
+<text x="1104.0" y="356.7" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="9.6" font-weight="700" font-style="normal" fill="#1e3a5f" text-anchor="middle">+27.4 pts</text>
+<polyline points="1104.0,344.7 1104.0,301.5 1132.0,301.5" fill="none" stroke="#1e3a5f" stroke-width="0.95" marker-end="url(#arr-navy)"/>
+<text x="1132.0" y="466.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.0" font-weight="600" font-style="normal" fill="#0f172a" text-anchor="middle">Open AEC</text>
+<text x="1132.0" y="481.0" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="10.0" font-weight="400" font-style="normal" fill="#475569" text-anchor="middle">(39p CAD)</text>
+</svg>

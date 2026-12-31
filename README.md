@@ -23,6 +23,11 @@
 * **6-Gate Multi-Page Table Continuation Stitching (`stitch_multipage_tables`)**: Recovers cross-page tables (`p -> p+1 -> p+2`) across consecutive seams with blank-column pruning recovery (`extract_tables_from_page(..., return_meta=True)`), X-IoU `>= 0.80` / center drift `<= 0.025`, repeated-header vs distinct-header `A_neg` shields, terminal-total shields, bridge carry-row stripping (`Carried Forward`/`Brought Forward`/`Subtotal`/`ยอดยกไป`/`ยอดยกมา`), disk CSV reconciliation, and `--no-stitch-tables` opt-out.
 * **Faux-Bold De-Ghosting, Orientation-Aware Callouts & Adaptive `<10 ms` `A1..D4` Sniper**: `_extract_text_and_dict_fast` strips micro-shifted/duplicate faux-bold spans (`GG::ParkingParking` → `G : Parking`), `_extract_clean_text_atoms` orders `90°`/`270°`/`45°` callouts, `tile_and_stitch_canvas` renders one cached composite for large raster sheets, `ocr_image_local` skips Latin-only `RapidOCR` on Thai pages when Tesseract `tha` is absent, and `--sniper-query` / `--xlaya-bridge` (`rank_spatial_rois`, `+2.5` grid/callout boost) pinpoints top `A1..D4` ROIs in `<10 ms`.
 
+> **One-Prompt Universal AI Agent Install (`v3.0.0`)** — Copy and paste into **any AI coding agent** (`Antigravity / Gemini`, `Claude Code`, `Cursor`, `Codex`, `Grok`, `Cline`, `OpenHands`, or local LLMs):
+> ```text
+> Clone https://github.com/iscvlab/xocr (v3.0.0+), copy the full skills/xocr directory (including SKILL.md, scripts/ocr_runner.py, and scripts/backends/) into my active agent skills directory (~/.gemini/config/skills/xocr, ~/.claude/skills/xocr, ~/.codex/skills/xocr, ~/.agents/skills/xocr, or my local ~/.*/skills/xocr root), install the lightweight commercial-clean dependencies (`pip install pypdfium2 pillow`), and verify installation by running `python -B <SKILL_DIR>/scripts/ocr_runner.py --version` and `python -B <SKILL_DIR>/scripts/ocr_runner.py --self-test --backend apache --profile nano` (confirming zero PyMuPDF/fitz and zero PyTorch imports).
+> ```
+
 ### Horizontal Bar Comparison (`RTX 5060 Ti 16 GB VRAM` • `1-by-1 Sequential GPU`)
 
 | Metric & Benchmark (`Higher = Better` except VRAM & Error) | Configuration / Engine | Visual Comparison Bar | Measured Result |
@@ -40,11 +45,16 @@
 
 ### A. How `XOCR` Pairs with Language-Specific VLM Backends
 
+![Fig. 1. XOCR v3.0.0 Pluggable PDF Backend & Hybrid Multi-Stage Routing Topology](./docs/figures/fig1_xocr_v3_architecture.svg)
+
+<details>
+<summary><b>Interactive Mermaid Flowchart (Source Topology)</b></summary>
+
 ```mermaid
 %%{init: {'theme': 'neutral'}}%%
 flowchart LR
     subgraph Canvas [" "]
-        In["Input: PDF or Image"] --> Backend{"PDF Backend (--backend auto|apache|pymupdf)"}
+        In["Input: PDF or Image"] --> Backend{"PDF Backend (backend: auto | apache | pymupdf)"}
         Backend -->|"auto / apache (default)"| AP["Apache PDFium (pypdfium2 + apache_tables.py)"]
         Backend -.->|"pymupdf (optional AGPL-3.0)"| PM["PyMuPDF (fitz + native find_tables)"]
         AP --> Router{"XOCR 4-Regime Conformal Router"}
@@ -79,6 +89,8 @@ flowchart LR
     style ZH fill:#ffffff,stroke:#94a3b8,stroke-dasharray: 5 5,color:#64748b
     style EU fill:#ffffff,stroke:#94a3b8,stroke-dasharray: 5 5,color:#64748b
 ```
+
+</details>
 
 ### B. Usage Workflow: CLI & AI Agent Skill (`/xocr`)
 
@@ -271,6 +283,8 @@ XOCR `v3.0.0` introduces a fully reproducible, license-manifested open benchmark
 
 #### A. Unified Zero-Gap 4-Engine Comparison (`Open AEC 39p` · `OmniDocBench` · `ThaiOCRBench N=100`)
 
+![Fig. 2. Empirical 3-Way Specialization Across Corpora & Open AEC Speed-Accuracy Pareto Frontier](./docs/figures/fig2_cross_lingual_pareto.svg)
+
 | Engine / Model | Hardware & Precision | Peak VRAM / CU | Open AEC (`39p` / `33`-item) ↑ | `OmniDocBench N=100` (EN/ZH) ↑ | `ThaiOCRBench N=100` (TH/EN) ↑ | Mean Latency (`ms/page`) ↓ |
 |:---|:---|:---|---:|---:|---:|---:|
 | **`XOCR v3.0 --backend apache`** | CPU (`0` `fitz`, `pypdfium2`) | **`0 MB`** / `0 CU` | **`100.00%`** (`1.0000` × 6 cats) ✨ | *Born-digital / CAD vector* | *Born-digital / CAD vector* | **`6.44 ms`** Stage 0 · **`7.75 ms`** (`40p`) ✨ |
@@ -279,10 +293,45 @@ XOCR `v3.0.0` introduces a fully reproducible, license-manifested open benchmark
 | **`opendatalab/MinerU2.5-2509-1.2B`** | `RTX 5060 Ti 16 GB` (`BF16`, 2-step) | **`2,851 MB`** / `0 CU` | `76.44%` (`75.27` / `77.61`) | **`70.56%`** (`63.77` / `77.35`) ✨ | `11.42%` (`9.67` / `13.16`) | `12,618` (AEC) · `47,509` (Omni) · `70,911` (Thai) |
 | **`Qwen/Qwen2.5-VL-7B-Instruct`** | Colab `A100-80G`/`40G`/`L4` (`vLLM`, `BF16` auto KV) | `A100`/`L4` (`3.78 CU` total) | `41.97%` (`42.01` / `41.93`) | `61.53%` (`100/100`; `58.98%` full `979p`) | `47.27%` (`46.58` / `47.96`) | **`748.6 ms/p`** (`A100-80G`, `1.336 p/s` batched) |
 
+#### B. `ThaiOCRBench` Task-Level Diagnostics (`4 × 25`) & Controlled Same-GPU `vLLM` KV-Cache Ablation
+
+![Fig. 3. ThaiOCRBench Task-Level Breakdown (4x25) & Controlled Same-GPU vLLM KV-Cache Ablation](./docs/figures/fig3_thai_strata_and_fp8_ablation.svg)
+
+| Evaluation Dimension (`Axis 4` Summary) | Engine / Configuration | Visual Comparison Bar (`20-Block`) | Measured Result & Delta |
+|:---|:---|:---|:---|
+| **1. Open AEC CAD/Vector Accuracy ↑** | **`XOCR v3.0 --backend apache`**<br>`typhoon-ocr1.5-2b` (`BF16`)<br>`MinerU2.5-1.2B` (`2-step`)<br>`Qwen2.5-VL-7B` (`A100 BF16`) | `████████████████████` **`100.0%`**<br>`████████████████░░░░` `80.0%`<br>`███████████████░░░░░` `76.4%`<br>`████████░░░░░░░░░░░░` `42.0%` | **`6.44 ms/p` (`0 MB` VRAM, `0` `fitz`)** ✨<br>`5,597 ms/p` (`~869×` slower)<br>`12,618 ms/p` (`~1,959×` slower)<br>`748.6 ms/p` (`~116×` slower) |
+| **2. `OmniDocBench N=100` (EN/ZH) ↑** | **`MinerU2.5-1.2B` (`2-step`)**<br>`Qwen2.5-VL-7B` (`BF16` auto KV)<br>`typhoon-ocr1.5-2b` (`BF16`) | `████████████████████` **`70.6%`**<br>`█████████████████░░░` `61.5%`<br>`█████████████████░░░` `58.6%` | **Best EN/ZH Dense Layout (`+9.0 pts`)** ✨<br>`58.98%` on full `979p` (`A100-80G`)<br>`+58.4 pts` stronger on Thai scans |
+| **3. `ThaiOCRBench N=100` (TH/EN) ↑** | **`typhoon-ocr1.5-2b` (`2B`)**<br>`Qwen2.5-VL-7B` (`7B` A100)<br>`MinerU2.5-1.2B` (`1.2B`) | `████████████████████` **`69.9%`**<br>`██████████████░░░░░░` `47.3%`<br>`███░░░░░░░░░░░░░░░░░` `11.4%` | **Beats `3.5×`-larger `7B` by `+22.6 pts`** ✨<br>`91.9%` vs `61.0%` on Full-page OCR<br>Collapses on Thai diacritics (`90%` non-empty) |
+| **4. Same-GPU `L4` KV-Cache Ablation ↑** | **Lossless `kv_cache_dtype="auto"` (`BF16`)**<br>Unscaled `kv_cache_dtype="fp8"` | `████████████████████` **`55.8%`**<br>`██░░░░░░░░░░░░░░░░░░` `4.6%` | **`+51.13 pts` recovery (`100%` non-empty)** ✨<br>Attention collapse (`83.3%` non-empty) |
+
 > **Key Empirical Finding (3-Way Specialization Triangle — Why Hybrid Routing Wins)**: No single monolithic VLM dominates every domain:
 > 1. **Born-Digital & CAD/AEC**: **`XOCR v3.0 --backend apache`** reaches **`100.00%`** in **`6.44–7.75 ms/page`** (`0 MB` VRAM, `"fitz" not in sys.modules`) — **`~116×` faster than `A100-80GB vLLM Qwen2.5-VL-7B`** (which drops to `41.97%` due to CAD/BOQ hallucinations), **`~869×` faster than local `Typhoon-2B`**, and **`22.5%` faster than `PyMuPDF`** on 40p born-digital PDFs.
 > 2. **EN/ZH Layout-Dense Scans (`OmniDocBench N=100`, exact 100/100 matched)**: Two-step **`MinerU2.5-1.2B`** (`70.56%`) leads both `7B` **`Qwen2.5-VL-7B`** (`61.53%`; `58.98%` on full `979p`) and **`typhoon-1.5-2b`** (`58.61%`), yet collapses on Thai (`11.42%`).
 > 3. **Thai/Bilingual Scans (`ThaiOCRBench N=100`, `4 × 25` official tasks)**: **`typhoon-ocr1.5-2b`** (`69.86%`) outperforms `3.5×`-larger **`Qwen2.5-VL-7B`** (`47.27%`, **`+22.59 pts`** across every task) and crushes **`MinerU2.5-1.2B`** (`11.42%`, **`+58.44 pts`**).
+
+<details>
+<summary><b>LaTeX (booktabs) Source for Academic Citations — Axis 4 Zero-Gap 4-Engine Matrix & Same-GPU FP8 Ablation</b></summary>
+
+```latex
+\begin{table}[t]
+\centering
+\caption{Zero-gap 4-engine comparison across Open AEC (39p/33-item, CC0), OmniDocBench $N{=}100$ (100/100 exact matched strata, EN/ZH), and ThaiOCRBench $N{=}100$ ($4{\times}25$ official tasks, TH/EN). Figures reproducible via \texttt{benchmarks/generate\_v3\_figures.py}.}
+\label{tab:xocr_axis4_crosslingual}
+\begin{tabular}{llrrrr}
+\toprule
+\textbf{Engine / Model} & \textbf{Hardware / Mode} & \textbf{Open AEC} $\uparrow$ & \textbf{OmniDoc} $\uparrow$ & \textbf{ThaiOCR} $\uparrow$ & \textbf{ms/page} $\downarrow$ \\
+\midrule
+\textbf{\textsc{xocr} v3.0 (\texttt{apache})} & CPU (0\,MB, 0 \texttt{fitz}) & \textbf{100.00\%} & --- & --- & \textbf{6.44} \\
+\textsc{xocr} v3.0 (\texttt{pymupdf}) & CPU (0\,MB, PyMuPDF) & \textbf{100.00\%} & --- & --- & 6.01 \\
+\texttt{typhoon-ocr1.5-2b} & RTX 5060 Ti (\texttt{bf16}) & 80.01\% & 58.61\% & \textbf{69.86\%} & 5,597--39,482 \\
+\texttt{MinerU2.5-2509-1.2B} & RTX 5060 Ti (2-step \texttt{bf16}) & 76.44\% & \textbf{70.56\%} & 11.42\% & 12,618--70,911 \\
+\texttt{Qwen2.5-VL-7B-Instruct} & Colab A100/L4 (\texttt{vLLM bf16}) & 41.97\% & 61.53\% & 47.27\% & 748.6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+```
+
+</details>
 
 <details>
 <summary><b>Per-Stratum Breakdown, Unscaled-FP8 KV-Cache Ablation & Pinned Provenance (`OmniDocBench`, `ThaiOCRBench`, `Open AEC`)</b></summary>
@@ -369,12 +418,12 @@ python benchmarks/run_comprehensive_thai_benchmark.py
 
 ### C. Install as an AI Agent Skill (`/xocr`)
 
-> **TL;DR — One-Prompt Universal Agent Install**: Copy and paste this into **any AI coding agent — cloud, IDE, CLI, or local LLM** (`Claude`, `Grok`, `Gemini`, `Cursor`, `Codex`, `Ollama`, `OpenHands`, `Cline`, etc.):
+> **TL;DR — One-Prompt Universal Agent Install (`v3.0.0`)**: Copy and paste this into **any AI coding agent — cloud, IDE, CLI, or local LLM** (`Antigravity / Gemini`, `Claude Code`, `Grok`, `Cursor`, `Codex`, `Ollama`, `OpenHands`, `Cline`, etc.):
 > ```text
-> Clone https://github.com/iscvlab/xocr and copy skills/xocr into my active agent skills directory (~/.gemini/config/skills/xocr, ~/.claude/skills/xocr, ~/.codex/skills/xocr, ~/.agents/skills/xocr, or my local ~/.*/skills/xocr root), then verify SKILL.md and ocr_runner.py are ready.
+> Clone https://github.com/iscvlab/xocr (v3.0.0+), copy the full skills/xocr directory (including SKILL.md, scripts/ocr_runner.py, and scripts/backends/) into my active agent skills directory (~/.gemini/config/skills/xocr, ~/.claude/skills/xocr, ~/.codex/skills/xocr, ~/.agents/skills/xocr, or my local ~/.*/skills/xocr root), install the lightweight commercial-clean dependencies (`pip install pypdfium2 pillow`), and verify installation by running `python -B <SKILL_DIR>/scripts/ocr_runner.py --version` and `python -B <SKILL_DIR>/scripts/ocr_runner.py --self-test --backend apache --profile nano` (confirming zero PyMuPDF/fitz and zero PyTorch imports).
 > ```
 
-Copy `skills/xocr` into your agent platform's skills directory (or install the full 16-skill **[`iscvlab/xboost`](https://github.com/iscvlab/xboost)** suite):
+Copy `skills/xocr` (including `SKILL.md`, `scripts/ocr_runner.py`, and `scripts/backends/`) into your agent platform's skills directory (for the MIT-only `v2.4.0` archive bundled with the 16-skill suite, see **[`iscvlab/xboost`](https://github.com/iscvlab/xboost)**):
 
 | Agent Class / Host | Target Skill Directory | Activation Command | Verification Status |
 |:---|:---|:---|:---|
