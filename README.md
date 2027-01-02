@@ -440,7 +440,7 @@ Copy `skills/xocr` (including `SKILL.md`, `scripts/ocr_runner.py`, and `scripts/
 XOCR **`v3.0.0+`** is dual-licensed by **[ISCV | Isocurve Research Lab (`@iscvlab`)](https://github.com/iscvlab)** and **Napat Phasundhiae (`@napattan`)** under your choice of:
 
 1. **`GNU AGPL-3.0-or-later`** (full official FSF text in **[`LICENSE`](./LICENSE)**); **OR**
-2. **Commercial License** (for proprietary products, closed binaries, or commercial SaaS without AGPL-3.0 copyleft obligations; contact `tanfasantia@gmail.com`).
+2. **Commercial License** (see **[`COMMERCIAL.md`](./COMMERCIAL.md)** — for proprietary products, closed binaries, or commercial SaaS without AGPL-3.0 copyleft obligations; contact `tanfasantia@gmail.com`).
 
 * **Prior Releases (`<= v2.4.0`)**: All prior releases and git tags up to and including `v2.4.0` (including the frozen `v2.4.0` skill mirror in `iscvlab/xboost`) remain irrevocably licensed under the **`MIT License`**.
 * **Contributor License Agreement (CLA)**: All contributions to `v3.0.0+` require acceptance of the Individual & Corporate CLA in **[`CONTRIBUTING.md`](./CONTRIBUTING.md)**.

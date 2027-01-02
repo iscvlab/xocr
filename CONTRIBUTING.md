@@ -1,6 +1,6 @@
 # Contributing to XOCR (`iscvlab/xocr`)
 
-Thank you for contributing to **XOCR**. All contributions to `xocr` `v3.0.0+` are governed by our **Dual-Licensing Model** (`GNU AGPL-3.0-or-later` or Commercial License; see [`LICENSE`](./LICENSE)) and require acceptance of the **Individual & Corporate Contributor License Agreement (CLA)** below.
+Thank you for contributing to **XOCR**. All contributions to `xocr` `v3.0.0+` are governed by our **Dual-Licensing Model** (`GNU AGPL-3.0-or-later` in [`LICENSE`](./LICENSE) or Commercial License in [`COMMERCIAL.md`](./COMMERCIAL.md)) and require acceptance of the **Individual & Corporate Contributor License Agreement (CLA)** below.
 
 > **Prior Releases (`<= v2.4.0`)**: Releases and git tags up to and including `v2.4.0` remain irrevocably licensed under the **MIT License**.
 
